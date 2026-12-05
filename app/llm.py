@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import urllib.error
 import urllib.request
 
 from . import config
@@ -13,20 +12,23 @@ RENDERER_SYSTEM = (
     "不要添加意图之外的信息，不要替她做决定。"
 )
 
+THOUGHT_SYSTEM = (
+    "写一句她心里的想法。第一人称，口语，不超过三十个字。\n"
+    "这句话不会给对方看。不要解释，不要加引号，不要写成台词。"
+)
 
-def render(intent: dict, memories: list[str]) -> str | None:
+
+def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | None:
     if not config.ONLINE:
         return None
-
     payload = {
         "model": config.DEEPSEEK_MODEL,
         "messages": [
-            {"role": "system", "content": RENDERER_SYSTEM},
-            {"role": "user", "content": json.dumps(
-                {"intent": intent, "memory": memories}, ensure_ascii=False)},
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
         ],
-        "temperature": 0.9,
-        "max_tokens": 120,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
     }
     req = urllib.request.Request(
         f"{config.DEEPSEEK_BASE_URL}/chat/completions",
@@ -44,3 +46,21 @@ def render(intent: dict, memories: list[str]) -> str | None:
         return text or None
     except Exception:
         return None
+
+
+def render(intent: dict, memories: list[str]) -> str | None:
+    return _chat(
+        RENDERER_SYSTEM,
+        json.dumps({"intent": intent, "memory": memories}, ensure_ascii=False),
+        max_tokens=120,
+        temperature=0.9,
+    )
+
+
+def think(intent: dict, memories: list[str]) -> str | None:
+    return _chat(
+        THOUGHT_SYSTEM,
+        json.dumps({"intent": intent, "memory": memories}, ensure_ascii=False),
+        max_tokens=80,
+        temperature=0.8,
+    )

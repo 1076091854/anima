@@ -14,7 +14,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import db, llm
+from . import db, inner, llm
 
 IDLE_HOURS = float(os.environ.get("ANIMA_PROACTIVE_IDLE_HOURS", "3"))
 GAP_HOURS = float(os.environ.get("ANIMA_PROACTIVE_GAP_HOURS", "6"))
@@ -107,6 +107,9 @@ def tick(force: bool = False) -> str | None:
 
         loop = _pick_loop(con)
         text = _compose(loop)
+
+        inner.log(con, "proactive", "我有点想他。要不要说。",
+                  {"loop": loop["text"] if loop else None})
 
         con.execute(
             "INSERT INTO events(ts, role, content, meta) VALUES(?,?,?,?)",

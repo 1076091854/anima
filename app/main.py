@@ -120,6 +120,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"diary": [dict(r) for r in rows]})
             return
 
+        if parsed.path == "/api/mind":
+            raw = (parse_qs(parsed.query).get("limit") or ["8"])[0]
+            limit = int(raw) if raw.isdigit() else 8
+            with db.connect() as con:
+                rows = con.execute(
+                    "SELECT ts, type, text FROM mind_log ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+            self._json({"mind": [dict(r) for r in rows]})
+            return
+
         self._file(parsed.path)
 
     def do_POST(self) -> None:

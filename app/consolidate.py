@@ -15,7 +15,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import db, llm, memory, persona
+from . import db, inner, llm, memory, persona
 
 MIN_EVENTS = 6
 MIN_HOURS = 20
@@ -125,6 +125,9 @@ def run(force: bool = False) -> dict | None:
             "INSERT INTO diary(ts, text, meta) VALUES(?,?,?)",
             (db.now(), diary, json.dumps({"events": len(events)}, ensure_ascii=False)),
         )
+        inner.log(con, "consolidate",
+                  diary.splitlines()[-1] if diary else "今天过去了。",
+                  {"events": len(events)})
 
         # 性格轻微沉积
         joined = "".join(users)

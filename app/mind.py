@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from . import db, llm, memory, persona
+from . import db, inner, llm, memory, persona
 
 IDENTITY = ("ai", "机器人", "程序", "是不是人", "你是什么", "你是谁", "什么东西")
 RECALL = ("记得", "上次", "昨天", "之前", "那件事", "我说过")
@@ -172,6 +172,10 @@ def respond(user_text: str) -> dict:
         mem_texts = [m["text"] for m in mems]
         hit = _memory_hit(mems, user_text) if kind == "recall" else None
 
+        # 独白：先说给自己听
+        thought = inner.compose(kind, st, mem_texts, gap_h, user_text)
+        inner.log(con, kind, thought, {"act": rule["act"]})
+
     if kind == "recall":
         if hit:
             fallback = ["我记得。", f"你说过：{hit['text'][:40]}"]
@@ -210,4 +214,5 @@ def respond(user_text: str) -> dict:
             db.log_event(con, "her", m, {"kind": kind, "act": rule["act"]})
         st = db.state(con)
 
-    return {"messages": messages, "state": st, "act": rule["act"], "online": llm.config.ONLINE}
+    return {"messages": messages, "state": st, "act": rule["act"],
+            "thought": thought, "online": llm.config.ONLINE}

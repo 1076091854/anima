@@ -179,7 +179,28 @@ async function loadDiary() {
   } catch (e) { /* ignore */ }
 }
 
-$('btnState').onclick = () => { $('sheet').hidden = false; loadDiary(); };
+async function loadMind() {
+  try {
+    const r = await fetch(api('/api/mind?limit=6'));
+    const d = await r.json();
+    const ul = $('mind');
+    ul.innerHTML = '';
+    if (!(d.mind || []).length) {
+      const li = document.createElement('li');
+      li.textContent = '她还没想过什么。';
+      ul.appendChild(li);
+      return;
+    }
+    d.mind.forEach((x) => {
+      const li = document.createElement('li');
+      const t = new Date(x.ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      li.textContent = '「' + x.text + '」' + '　' + t;
+      ul.appendChild(li);
+    });
+  } catch (e) { /* ignore */ }
+}
+
+$('btnState').onclick = () => { $('sheet').hidden = false; loadDiary(); loadMind(); };
 $('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
 $('btnServer').onclick = () => { $('sheet').hidden = true; showSetup(); };
 $('btnConnect').onclick = async () => {

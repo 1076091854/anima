@@ -75,8 +75,17 @@ CREATE TABLE IF NOT EXISTS consolidations (
   meta TEXT DEFAULT '{}'
 );
 
+CREATE TABLE IF NOT EXISTS mind_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  type TEXT NOT NULL,
+  text TEXT NOT NULL,
+  meta TEXT DEFAULT '{}'
+);
+
 CREATE INDEX IF NOT EXISTS idx_mem_ts ON memories(ts);
 CREATE INDEX IF NOT EXISTS idx_evt_ts ON events(ts);
+CREATE INDEX IF NOT EXISTS idx_mind_ts ON mind_log(ts);
 """
 
 
