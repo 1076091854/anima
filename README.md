@@ -124,6 +124,18 @@ anima/
 - 首次打开会让输入电脑地址：`http://<电脑IP>:8000`
 - 重新打包：`.\scripts\build_apk.ps1`
 
+### 不在同一个网络时（公网访问）
+
+固定地址：**https://youlinggong.serveousercontent.com**
+
+```powershell
+.\scripts\tunnel.ps1
+```
+
+- 子域名已注册，断线重连后地址不变
+- 前提：电脑开着、内核在跑
+- 若浏览器提示证书问题，点「高级 → 继续前往」即可（这台电脑系统时间是 2026-12）
+
 ---
 
 ## 当前状态
