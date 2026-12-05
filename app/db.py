@@ -113,6 +113,18 @@ def init() -> None:
                     (text, now()),
                 )
 
+        # 出生记忆：只在全新数据库里写一次。她不是白板，但也没有任何训练数据。
+        cur = con.execute("SELECT COUNT(*) AS n FROM memories").fetchone()
+        if cur["n"] == 0:
+            birth = config.ROOT / "config" / "initial_memories.json"
+            if birth.exists():
+                data = json.loads(birth.read_text(encoding="utf-8"))
+                for m in data.get("memories", []):
+                    con.execute(
+                        "INSERT INTO memories(ts, type, text, importance, origin) VALUES(?,?,?,?,?)",
+                        (now(), "episodic", m["text"], m.get("importance", 5), "birth"),
+                    )
+
 
 def state(con) -> dict:
     p = dict(con.execute("SELECT * FROM persona_state WHERE id = 1").fetchone())

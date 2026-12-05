@@ -4,6 +4,8 @@ const isCap = !!window.Capacitor;
 let server = localStorage.getItem(LS) || (isCap ? '' : location.origin);
 let connected = false;
 let typingEl = null;
+let lastId = 0;
+const seen = new Set();
 
 function setStatus(t) { $('status').textContent = t; }
 function setDot(on) { $('dot').classList.toggle('on', on); }
@@ -45,7 +47,23 @@ async function loadHistory() {
   try {
     const r = await fetch(api('/api/messages?after=0'));
     const d = await r.json();
-    (d.messages || []).forEach((m) => addMsg(m.content, m.role === 'her' ? 'her' : 'me', m.ts));
+    (d.messages || []).forEach((m) => {
+      lastId = Math.max(lastId, m.id || 0);
+      addMsg(m.content, m.role === 'her' ? 'her' : 'me', m.ts, m.id);
+    });
+  } catch (e) { /* ignore */ }
+}
+
+async function poll() {
+  if (!connected || document.visibilityState !== 'visible') return;
+  try {
+    const r = await fetch(api('/api/messages?after=' + lastId));
+    const d = await r.json();
+    for (const m of d.messages || []) {
+      lastId = Math.max(lastId, m.id || 0);
+      if (seen.has(m.id)) continue;
+      if (m.role === 'her') addMsg(m.content, 'her', m.ts, m.id);
+    }
   } catch (e) { /* ignore */ }
 }
 
@@ -62,6 +80,7 @@ async function say(text) {
     if (!d.ok) { addMsg('（她没接上话）', 'her'); return; }
     (d.messages || []).forEach((t, i) => setTimeout(() => addMsg(t, 'her'), i * 380));
     if (d.state) updateState(d.state);
+    if (d.last_id) lastId = Math.max(lastId, d.last_id);
   } catch (e) {
     showTyping(false);
     connected = false;
@@ -71,7 +90,11 @@ async function say(text) {
   }
 }
 
-function addMsg(text, who, ts) {
+function addMsg(text, who, ts, id) {
+  if (id) {
+    if (seen.has(id)) return;
+    seen.add(id);
+  }
   const el = document.createElement('div');
   el.className = 'msg ' + who;
   el.textContent = text;
@@ -145,6 +168,8 @@ $('btnConnect').onclick = async () => {
   localStorage.setItem(LS, server);
   $('setup').hidden = true;
   $('chat').innerHTML = '';
+  lastId = 0;
+  seen.clear();
   setErr('');
   const ok = await ping();
   if (!ok) { showSetup('连不上 ' + server + (lastError ? '：' + lastError : '')); return; }
@@ -152,6 +177,8 @@ $('btnConnect').onclick = async () => {
   const st = await fetch(api('/api/state')).then((r) => r.json()).catch(() => null);
   if (st && st.state) updateState(st.state, st.recent);
 };
+
+setInterval(poll, 15000);
 
 (async function boot() {
   if (!server) { showSetup(); return; }

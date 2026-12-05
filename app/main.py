@@ -8,7 +8,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import config, db, memory, mind
+from . import config, db, memory, mind, proactive
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -114,7 +114,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self._access()
-        if self.path != "/api/say":
+        parsed = urlparse(self.path)
+
+        if parsed.path == "/api/proactive":
+            force = (parse_qs(parsed.query).get("force") or ["0"])[0] == "1"
+            text = proactive.tick(force=force)
+            self._json({"ok": True, "text": text})
+            return
+
+        if parsed.path != "/api/say":
             self.send_error(404)
             return
 
@@ -136,11 +144,15 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # 不让一次异常弄死服务
             self._json({"ok": False, "error": str(exc)}, 500)
             return
+        with db.connect() as con:
+            row = con.execute("SELECT MAX(id) AS m FROM events").fetchone()
+        result["last_id"] = row["m"] or 0
         self._json({"ok": True, **result})
 
 
 def main() -> None:
     db.init()
+    proactive.start()
     port = int(os.environ.get("ANIMA_PORT", "8000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"有灵 已启动：http://0.0.0.0:{port}")
