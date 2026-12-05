@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  在 GitHub 创建 L.O.V.E 私有仓库，并推送本地提交与标签。
+  在 GitHub 创建 有灵 / Anima 仓库，并推送本地提交与标签。
 
 .DESCRIPTION
   运行前提：
@@ -11,15 +11,15 @@
   脚本不会把 token 写入任何文件或 git config：token 只通过一次性的 HTTP 头传给 git。
 
 .EXAMPLE
-  .\scripts\publish.ps1 -Owner 1076091854 -Repo L.O.V.E
+  .\scripts\publish.ps1 -Owner 1076091854 -Repo anima
 
 .EXAMPLE
-  $env:GITHUB_TOKEN = 'ghp_xxx'; .\scripts\publish.ps1 -Owner 1076091854 -Repo L.O.V.E
+  $env:GITHUB_TOKEN = 'ghp_xxx'; .\scripts\publish.ps1 -Owner 1076091854 -Repo anima
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Owner,
-    [string]$Repo = 'L.O.V.E',
-    [string]$Description = '一个有历史、有偏好、有不愿意的数字人格：性格←记忆→行为',
+    [string]$Repo = 'anima',
+    [string]$Description = '有灵：一个有历史、有偏好、有不愿意的数字人格，性格 ← 记忆 → 行为',
     [switch]$Public,
     [string]$Token = $env:GITHUB_TOKEN
 )
