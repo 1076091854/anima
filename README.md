@@ -79,26 +79,41 @@ anima/
 ├─ 有灵_任务规划.md          # 主文档：14 周路线图与执行清单
 ├─ README.md                # 本文件
 ├─ CHANGELOG.md             # 版本变更
+├─ config/
+│  ├─ persona_charter.md    # 宫有灵 人格宪章
+│  └─ persona_seed.json     # 人格种子（初始先验）
+├─ app/                     # 内核（"她"，纯标准库）
+│  ├─ main.py               # HTTP 服务 + 接口
+│  ├─ db.py                 # SQLite
+│  ├─ persona.py            # 五维 + 可塑性
+│  ├─ memory.py             # 记忆检索
+│  ├─ mind.py               # 决策
+│  └─ llm.py                # 语言渲染（可选）
+├─ mobile/                  # 设备（手机）
+│  ├─ www/                  # 界面
+│  └─ android/              # Capacitor Android 工程
 ├─ docs/
 │  ├─ decisions/            # 架构决策记录（ADR）
-│  │  ├─ ADR-0001-不训练大模型只训练小内核.md
-│  │  ├─ ADR-0002-本地内核与API渲染分离.md
-│  │  ├─ ADR-0003-记忆分档案与性情.md
-│  │  ├─ ADR-0004-人格种子.md
-│  │  └─ ADR-0005-低可塑性与可教化.md
 │  └─ sources/              # 原始素材（逐字归档，只读）
-├─ scripts/
-│  └─ publish.ps1           # 在 GitHub 创建仓库并推送
-└─ （规划中）app/ device/ senses/ data/ config/ tests/
+├─ scripts/                 # 启动 / 发布
+└─ data/                    # 本地数据（不入库）
 ```
 
 ---
 
-## 读什么
+## 快速开始
 
-1. **[有灵_任务规划.md](有灵_任务规划.md)** — 先读这个。可行性验证、路线图、按周执行清单、评估指标、伦理边界。
-2. **[docs/decisions/](docs/decisions/)** — 每个关键设计选择的背景、理由、代价、被否决的替代方案。
-3. **[docs/sources/](docs/sources/)** — 这个企划最早的两份对话记录，逐字保留。
+```powershell
+# 1. 启动她（零依赖，不需要装任何东西）
+.\scripts\run_server.ps1
+
+# 2. 手机连同一个 Wi-Fi，浏览器打开
+#    http://<电脑IP>:8000
+```
+
+- **没有 API Key 也能聊**：走离线规则回复（短句、会记住你说的话）。
+- **想让她用大模型说话**：把 `.env.example` 复制成 `.env`，填入 `DEEPSEEK_API_KEY`。
+- 数据在 `data/anima.db`——删掉它，她就失忆；这也是"重置"的唯一方式。
 
 ---
 
@@ -106,11 +121,11 @@ anima/
 
 | 项目 | 状态 |
 |---|---|
-| 架构 | v0.4，已定型 |
-| 文档 | 14 周规划完成 |
-| 人格宪章 | **v0.2 草稿：宫有灵**（待确认四件事） |
-| 代码 | 未开始 |
-| 下一步 | **W1：确认宪章 → W2 验伪**（见规划 §8） |
+| 架构 | v0.6，手机优先 |
+| 文档 | 14 周规划 + 7 份 ADR |
+| 人格宪章 | **v0.2：宫有灵** |
+| 代码 | **v0.1 可运行骨架**：内核 + 手机界面 |
+| 下一步 | 出 APK（JDK 17 + Android SDK）→ 主动消息 → 巩固循环 |
 
 ---
 

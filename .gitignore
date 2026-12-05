@@ -33,7 +33,18 @@ Code_*.json
 dist/
 build/
 *.exe
+*.apk
+*.aab
 *.spec
+.deps/
+.tmp/
+
+# Node / Capacitor
+node_modules/
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/local.properties
 
 # 编辑器与系统
 .vscode/

@@ -1,0 +1,11 @@
+{
+  "appId": "com.anima.youling",
+  "appName": "有灵",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

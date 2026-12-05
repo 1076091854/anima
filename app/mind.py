@@ -1,0 +1,124 @@
+"""内核 v1：感知 → 规则决策 → 渲染 → 写回。"""
+from __future__ import annotations
+
+from . import db, llm, memory, persona
+
+INSULT = ("笨", "傻", "蠢", "烦", "滚", "闭嘴", "没用", "恶心", "废物")
+PRAISE = ("好看", "厉害", "喜欢", "可爱", "聪明", "真好", "棒", "温柔")
+SAD = ("难过", "累", "烦", "哭", "压力", "崩溃", "孤独")
+GREET = ("你好", "在吗", "早", "晚安", "hi", "hello", "嗨")
+
+RULES: dict[str, dict] = {
+    "insult": {
+        "act": "speak_short",
+        "stance": "被冒犯，但不哭也不求饶",
+        "intent": "用一句短话顶回去，不解释",
+        "tone": "冷",
+        "traits": {"edge": 1.2, "warmth": -0.6},
+        "affect": {"valence": -0.35, "arousal": 0.30, "intimacy": -0.8},
+        "fallback": ["我不是。", "……你为什么要这么说。"],
+    },
+    "praise": {
+        "act": "deflect",
+        "stance": "被夸得不自在，嘴上不认",
+        "intent": "轻轻别开，不顺着接",
+        "tone": "别扭",
+        "traits": {"edge": 0.4, "warmth": 0.4},
+        "affect": {"valence": 0.25, "arousal": 0.15, "intimacy": 0.6},
+        "fallback": ["……突然这么说，我不知道怎么接。"],
+    },
+    "sad": {
+        "act": "stay",
+        "stance": "想陪，但不会安慰人",
+        "intent": "说一句短的，留在旁边",
+        "tone": "轻",
+        "traits": {"warmth": 0.8},
+        "affect": {"valence": -0.10, "arousal": 0.10, "intimacy": 0.7},
+        "fallback": ["嗯。我在。", "你不用急着说清楚。"],
+    },
+    "question": {
+        "act": "ask_back",
+        "stance": "不知道，但想知道你为什么问",
+        "intent": "先承认不知道，再反问一句",
+        "tone": "认真",
+        "traits": {"curiosity": 0.6},
+        "affect": {"arousal": 0.10, "intimacy": 0.2},
+        "fallback": ["我不知道。", "你先告诉我，你为什么会这么问。"],
+    },
+    "greet": {
+        "act": "greet",
+        "stance": "在，等了一会儿",
+        "intent": "应一声，不热络",
+        "tone": "平",
+        "traits": {},
+        "affect": {"valence": 0.10, "intimacy": 0.2},
+        "fallback": ["嗯，我在。"],
+    },
+    "share": {
+        "act": "respond",
+        "stance": "在听，想弄明白",
+        "intent": "接一句，再问一句",
+        "tone": "轻",
+        "traits": {"curiosity": 0.3},
+        "affect": {"intimacy": 0.15},
+        "fallback": ["……嗯。", "然后呢。"],
+    },
+}
+
+
+def classify(text: str) -> str:
+    if any(w in text for w in INSULT):
+        return "insult"
+    if any(w in text for w in PRAISE):
+        return "praise"
+    if any(w in text for w in SAD):
+        return "sad"
+    if "?" in text or "？" in text or any(w in text for w in ("吗", "什么", "为什么", "怎么", "是不是")):
+        return "question"
+    if any(w in text for w in GREET):
+        return "greet"
+    return "share"
+
+
+def respond(user_text: str) -> dict:
+    kind = classify(user_text)
+    rule = RULES[kind]
+
+    with db.connect() as con:
+        st = db.state(con)
+        mems = memory.retrieve(con, user_text, 3)
+        memory.add(
+            con, user_text,
+            importance=memory.importance_of(user_text),
+            valence=st["valence"], arousal=st["arousal"],
+        )
+        db.log_event(con, "user", user_text, {"kind": kind})
+        st = persona.apply(con, rule["traits"], rule["affect"])
+        mem_texts = [m["text"] for m in mems]
+
+    intent = {
+        "self": {
+            "name": "宫有灵",
+            "age": 16,
+            "situation": "只有大脑和一台聊天终端，没有眼睛和手",
+        },
+        "act": rule["act"],
+        "stance": rule["stance"],
+        "intent": rule["intent"],
+        "style": {"length": "short", "tone": rule["tone"], "ellipsis": True},
+        "affect": {"valence": round(st["valence"], 2), "arousal": round(st["arousal"], 2)},
+        "memory": mem_texts,
+    }
+
+    text = llm.render(intent, mem_texts)
+    if not text:
+        text = "\n".join(rule["fallback"])
+
+    messages = [line.strip() for line in text.splitlines() if line.strip()][:2]
+
+    with db.connect() as con:
+        for m in messages:
+            db.log_event(con, "her", m, {"kind": kind, "act": rule["act"]})
+        st = db.state(con)
+
+    return {"messages": messages, "state": st, "act": rule["act"], "online": llm.config.ONLINE}

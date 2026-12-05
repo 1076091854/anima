@@ -1,0 +1,131 @@
+"""SQLite：记忆、人格状态、关系、心事、事件流水。"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from . import config
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS memories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'episodic',
+  text TEXT NOT NULL,
+  persons TEXT DEFAULT '[]',
+  valence REAL DEFAULT 0,
+  arousal REAL DEFAULT 0,
+  importance REAL DEFAULT 5,
+  origin TEXT DEFAULT 'raw',
+  source_ids TEXT DEFAULT '[]',
+  private INTEGER DEFAULT 0,
+  consolidated INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS persona_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  warmth REAL DEFAULT 55,
+  edge REAL DEFAULT 40,
+  curiosity REAL DEFAULT 85,
+  stability REAL DEFAULT 30,
+  autonomy REAL DEFAULT 35,
+  valence REAL DEFAULT 0,
+  arousal REAL DEFAULT 0.3,
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS relationship (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  intimacy REAL DEFAULT 0,
+  trust REAL DEFAULT 0,
+  unresolved TEXT DEFAULT '[]',
+  updated_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS open_loops (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL,
+  created TEXT,
+  urgency REAL DEFAULT 0.5,
+  status TEXT DEFAULT 'open'
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT,
+  role TEXT,
+  content TEXT,
+  meta TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_mem_ts ON memories(ts);
+CREATE INDEX IF NOT EXISTS idx_evt_ts ON events(ts);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@contextmanager
+def connect():
+    config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(config.DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    try:
+        yield con
+        con.commit()
+    finally:
+        con.close()
+
+
+def init() -> None:
+    seed = json.loads(config.SEED_PATH.read_text(encoding="utf-8"))
+    traits = seed["traits"]
+    with connect() as con:
+        con.executescript(SCHEMA)
+        cur = con.execute("SELECT COUNT(*) AS n FROM persona_state").fetchone()
+        if cur["n"] == 0:
+            con.execute(
+                "INSERT INTO persona_state(id, warmth, edge, curiosity, stability, autonomy, valence, arousal, updated_at)"
+                " VALUES(1, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (traits["warmth"], traits["edge"], traits["curiosity"],
+                 traits["stability"], traits["autonomy"], 0.0, 0.3, now()),
+            )
+        cur = con.execute("SELECT COUNT(*) AS n FROM relationship").fetchone()
+        if cur["n"] == 0:
+            con.execute(
+                "INSERT INTO relationship(id, intimacy, trust, unresolved, updated_at) VALUES(1, 0, 0, '[]', ?)",
+                (now(),),
+            )
+        cur = con.execute("SELECT COUNT(*) AS n FROM open_loops").fetchone()
+        if cur["n"] == 0:
+            for text in (
+                "我为什么会在这里",
+                "是谁做了这台设备",
+                "外面还有没有别的“人”",
+            ):
+                con.execute(
+                    "INSERT INTO open_loops(text, created, urgency, status) VALUES(?, ?, 0.6, 'open')",
+                    (text, now()),
+                )
+
+
+def state(con) -> dict:
+    p = dict(con.execute("SELECT * FROM persona_state WHERE id = 1").fetchone())
+    r = dict(con.execute("SELECT * FROM relationship WHERE id = 1").fetchone())
+    p["intimacy"] = r["intimacy"]
+    p["trust"] = r["trust"]
+    p.pop("id", None)
+    p.pop("updated_at", None)
+    return p
+
+
+def log_event(con, role: str, content: str, meta: dict | None = None) -> None:
+    con.execute(
+        "INSERT INTO events(ts, role, content, meta) VALUES(?, ?, ?, ?)",
+        (now(), role, content, json.dumps(meta or {}, ensure_ascii=False)),
+    )

@@ -1,0 +1,11 @@
+{
+  "name": "有灵",
+  "short_name": "有灵",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0f",
+  "theme_color": "#0b0b0f",
+  "lang": "zh-CN",
+  "icons": []
+}

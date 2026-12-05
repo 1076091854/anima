@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b0b0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>有灵</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="who">
+        <span id="dot" class="dot"></span>
+        <div class="who-text">
+          <b id="herName">有灵</b>
+          <small id="status">连接中…</small>
+        </div>
+      </div>
+      <button id="btnState" class="ghost" type="button">状态</button>
+    </header>
+
+    <main id="chat" class="chat" aria-live="polite"></main>
+
+    <footer class="composer">
+      <textarea id="input" rows="1" placeholder="跟她说点什么…" autocomplete="off"></textarea>
+      <button id="send" type="button" aria-label="发送">↑</button>
+    </footer>
+  </div>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <b>她的状态</b>
+        <button id="btnCloseSheet" class="ghost" type="button">关闭</button>
+      </div>
+      <div class="meter"><span>心情</span><div class="bar"><i id="barValence"></i></div></div>
+      <div class="meter"><span>亲近</span><div class="bar"><i id="barIntimacy"></i></div></div>
+      <div class="meter"><span>好奇</span><div class="bar"><i id="barCuriosity"></i></div></div>
+      <div class="mem-title">她还记得</div>
+      <ul id="memories" class="memories"></ul>
+      <button id="btnServer" class="link" type="button">设备地址…</button>
+    </div>
+  </div>
+
+  <div id="setup" class="setup" hidden>
+    <div class="setup-card">
+      <h1>有灵</h1>
+      <p>她在你的电脑上。输入这台电脑的地址，让手机连上她。</p>
+      <input id="serverInput" type="url" placeholder="http://192.168.1.10:8000" />
+      <button id="btnConnect" type="button">连接</button>
+      <small>电脑和手机要在同一个 Wi‑Fi 下。</small>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

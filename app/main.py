@@ -1,0 +1,141 @@
+"""有灵 · 内核服务：纯标准库 HTTP 服务（零第三方依赖）。"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import config, db, memory, mind
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Anima/0.1"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):  # 安静点
+        pass
+
+    def handle_one_request(self) -> None:
+        # 手机息屏、切网、锁屏都会直接掐断连接，这是常态，不该刷一屏堆栈
+        try:
+            super().handle_one_request()
+        except (ConnectionResetError, BrokenPipeError):
+            self.close_connection = True
+
+    def _cors(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
+    def _json(self, obj, status: int = 200) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _file(self, path: str) -> None:
+        if path in ("", "/"):
+            path = "/index.html"
+        target = (config.WEB_DIR / path.lstrip("/")).resolve()
+        try:
+            target.relative_to(config.WEB_DIR.resolve())
+        except ValueError:
+            self.send_error(404)
+            return
+        if not target.is_file():
+            self.send_error(404)
+            return
+        data = target.read_bytes()
+        ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        if ctype.startswith("text/") or "javascript" in ctype or "json" in ctype:
+            ctype += "; charset=utf-8"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self._cors()
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+
+        if parsed.path == "/api/health":
+            self._json({"ok": True, "online": config.ONLINE, "name": "宫有灵"})
+            return
+
+        if parsed.path == "/api/state":
+            with db.connect() as con:
+                self._json({
+                    "state": db.state(con),
+                    "online": config.ONLINE,
+                    "recent": memory.recent(con, 5),
+                })
+            return
+
+        if parsed.path == "/api/messages":
+            raw = (parse_qs(parsed.query).get("after") or ["0"])[0]
+            after = int(raw) if raw.isdigit() else 0
+            with db.connect() as con:
+                rows = con.execute(
+                    "SELECT id, role, content, ts FROM events"
+                    " WHERE id > ? AND role IN ('user','her')"
+                    " ORDER BY id LIMIT 100",
+                    (after,),
+                ).fetchall()
+            self._json({"messages": [dict(r) for r in rows]})
+            return
+
+        self._file(parsed.path)
+
+    def do_POST(self) -> None:
+        if self.path != "/api/say":
+            self.send_error(404)
+            return
+
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            data = json.loads(raw or b"{}")
+        except Exception:
+            self._json({"ok": False, "error": "bad json"}, 400)
+            return
+
+        text = (data.get("text") or "").strip()
+        if not text:
+            self._json({"ok": False, "error": "empty"}, 400)
+            return
+
+        try:
+            result = mind.respond(text)
+        except Exception as exc:  # 不让一次异常弄死服务
+            self._json({"ok": False, "error": str(exc)}, 500)
+            return
+        self._json({"ok": True, **result})
+
+
+def main() -> None:
+    db.init()
+    port = int(os.environ.get("ANIMA_PORT", "8000"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    print(f"有灵 已启动：http://0.0.0.0:{port}")
+    print("按 Ctrl+C 停止")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()
