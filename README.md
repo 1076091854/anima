@@ -115,6 +115,13 @@ anima/
 - **想让她用大模型说话**：把 `.env.example` 复制成 `.env`，填入 `DEEPSEEK_API_KEY`。
 - 数据在 `data/anima.db`——删掉它，她就失忆；这也是"重置"的唯一方式。
 
+### 装到手机（APK）
+
+- 安装包：`dist/有灵-debug.apk`（3.6 MB，debug 签名）
+- 手机需开启「允许安装未知来源」
+- 首次打开会让输入电脑地址：`http://<电脑IP>:8000`
+- 重新打包：`.\scripts\build_apk.ps1`
+
 ---
 
 ## 当前状态
