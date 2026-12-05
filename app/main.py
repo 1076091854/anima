@@ -8,7 +8,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import config, db, memory, mind, proactive
+from . import config, consolidate, db, memory, mind, proactive
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -110,6 +110,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"messages": [dict(r) for r in rows]})
             return
 
+        if parsed.path == "/api/diary":
+            raw = (parse_qs(parsed.query).get("limit") or ["5"])[0]
+            limit = int(raw) if raw.isdigit() else 5
+            with db.connect() as con:
+                rows = con.execute(
+                    "SELECT ts, text FROM diary ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+            self._json({"diary": [dict(r) for r in rows]})
+            return
+
         self._file(parsed.path)
 
     def do_POST(self) -> None:
@@ -120,6 +130,11 @@ class Handler(BaseHTTPRequestHandler):
             force = (parse_qs(parsed.query).get("force") or ["0"])[0] == "1"
             text = proactive.tick(force=force)
             self._json({"ok": True, "text": text})
+            return
+
+        if parsed.path == "/api/consolidate":
+            force = (parse_qs(parsed.query).get("force") or ["0"])[0] == "1"
+            self._json({"ok": True, "result": consolidate.run(force=force)})
             return
 
         if parsed.path != "/api/say":
@@ -153,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     db.init()
     proactive.start()
+    consolidate.start()
     port = int(os.environ.get("ANIMA_PORT", "8000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"有灵 已启动：http://0.0.0.0:{port}")

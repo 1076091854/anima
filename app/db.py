@@ -60,6 +60,21 @@ CREATE TABLE IF NOT EXISTS events (
   meta TEXT
 );
 
+CREATE TABLE IF NOT EXISTS diary (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  text TEXT NOT NULL,
+  meta TEXT DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS consolidations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  events_count INTEGER,
+  summary TEXT,
+  meta TEXT DEFAULT '{}'
+);
+
 CREATE INDEX IF NOT EXISTS idx_mem_ts ON memories(ts);
 CREATE INDEX IF NOT EXISTS idx_evt_ts ON events(ts);
 """
