@@ -1,0 +1,37 @@
+# 私密与本地数据（永不入仓）
+.env
+.env.*
+!.env.example
+config/.env
+data/
+*.db
+*.db-journal
+*.sqlite
+*.log
+
+# 模型权重（体积大，走 Release 或本地保存）
+*.pt
+*.pth
+*.bin
+*.gguf
+*.safetensors
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 会话导出的临时文件（内容已归档到 docs/sources/）
+Code_*.md
+Code_*.json
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
