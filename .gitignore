@@ -29,6 +29,12 @@ venv/
 Code_*.md
 Code_*.json
 
+# 构建产物
+dist/
+build/
+*.exe
+*.spec
+
 # 编辑器与系统
 .vscode/
 .idea/
