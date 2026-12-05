@@ -102,11 +102,22 @@ try {
     $branch = git branch --show-current
     if (-not $branch) { $branch = 'main' }
 
+    # 本机若装了 Steam++（Watt Toolkit）的 GitHub 加速，它会用自签 CA 做 MITM；
+    # git 的 schannel 后端在该环境下可能失败，改用 OpenSSL 并显式信任这张证书。
+    $gitArgs = @()
+    $steamCa = Join-Path $env:LOCALAPPDATA 'Steam++\SteamTools.Certificate.cer'
+    if (Test-Path $steamCa) {
+        Write-Host "检测到 Steam++ 证书，使用 OpenSSL 后端并信任它" -ForegroundColor DarkGray
+        $gitArgs += @('-c', 'http.sslBackend=openssl', '-c', "http.sslCAInfo=$steamCa")
+    }
+
     $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$Token"))
-    git -c "http.extraHeader=AUTHORIZATION: basic $basic" push -u origin $branch
+    $gitArgs += @('-c', "http.extraHeader=AUTHORIZATION: basic $basic")
+
+    git @gitArgs push -u origin $branch
     if ($LASTEXITCODE -ne 0) { throw '推送失败' }
 
-    git push origin --tags
+    git @gitArgs push origin --tags
     Write-Host "完成：https://github.com/$Owner/$Repo" -ForegroundColor Green
 }
 finally {
