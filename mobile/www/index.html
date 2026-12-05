@@ -50,9 +50,10 @@
     <div class="setup-card">
       <h1>有灵</h1>
       <p>她在你的电脑上。输入这台电脑的地址，让手机连上她。</p>
-      <input id="serverInput" type="url" placeholder="http://192.168.1.10:8000" />
+      <input id="serverInput" type="url" placeholder="10.67.2.242:8000" autocomplete="off" />
+      <p id="err" class="err"></p>
       <button id="btnConnect" type="button">连接</button>
-      <small>电脑和手机要在同一个 Wi‑Fi 下。</small>
+      <small>电脑和手机要在同一个 Wi‑Fi 下；地址不用写 http://，会自动补。</small>
     </div>
   </div>
 

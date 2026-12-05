@@ -9,6 +9,20 @@ function setStatus(t) { $('status').textContent = t; }
 function setDot(on) { $('dot').classList.toggle('on', on); }
 function api(path) { return server.replace(/\/+$/, '') + path; }
 
+function normalize(input) {
+  let s = (input || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+  return s;
+}
+
+function setErr(msg) {
+  const el = $('err');
+  if (el) el.textContent = msg || '';
+}
+
+let lastError = '';
+
 async function ping() {
   try {
     const r = await fetch(api('/api/health'), { cache: 'no-store' });
@@ -16,9 +30,11 @@ async function ping() {
     if (r.ok) {
       const d = await r.json();
       if (d.name) $('herName').textContent = d.name;
+      lastError = '';
     }
   } catch (e) {
     connected = false;
+    lastError = (e && e.message) ? e.message : String(e);
   }
   setStatus(connected ? '在线' : '离线');
   setDot(connected);
@@ -105,8 +121,9 @@ function updateState(s, recent) {
   }
 }
 
-function showSetup() {
+function showSetup(msg) {
   $('serverInput').value = server || '';
+  setErr(msg || (lastError ? '错误：' + lastError : ''));
   $('setup').hidden = false;
 }
 
@@ -122,14 +139,18 @@ $('btnState').onclick = () => { $('sheet').hidden = false; };
 $('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
 $('btnServer').onclick = () => { $('sheet').hidden = true; showSetup(); };
 $('btnConnect').onclick = async () => {
-  const v = $('serverInput').value.trim();
-  if (!v) return;
-  server = v.replace(/\/+$/, '');
+  const v = normalize($('serverInput').value);
+  if (!v) { setErr('地址不能为空'); return; }
+  server = v;
   localStorage.setItem(LS, server);
   $('setup').hidden = true;
   $('chat').innerHTML = '';
-  await ping();
+  setErr('');
+  const ok = await ping();
+  if (!ok) { showSetup('连不上 ' + server + (lastError ? '：' + lastError : '')); return; }
   await loadHistory();
+  const st = await fetch(api('/api/state')).then((r) => r.json()).catch(() => null);
+  if (st && st.state) updateState(st.state, st.recent);
 };
 
 (async function boot() {
@@ -140,6 +161,6 @@ $('btnConnect').onclick = async () => {
     const st = await fetch(api('/api/state')).then((r) => r.json()).catch(() => null);
     if (st && st.state) updateState(st.state, st.recent);
   } else {
-    showSetup();
+    showSetup('连不上 ' + server + (lastError ? '：' + lastError : ''));
   }
 })();

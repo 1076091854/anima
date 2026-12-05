@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -16,6 +17,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):  # 安静点
         pass
+
+    def _access(self) -> None:
+        # 谁在什么时候碰了她一下——排查"手机连不上"时唯一的证据
+        try:
+            with open(config.ROOT / "data" / "access.log", "a", encoding="utf-8") as f:
+                f.write(
+                    f"{datetime.now().isoformat(timespec='seconds')} "
+                    f"{self.client_address[0]} {self.command} {self.path}\n"
+                )
+        except Exception:
+            pass
 
     def handle_one_request(self) -> None:
         # 手机息屏、切网、锁屏都会直接掐断连接，这是常态，不该刷一屏堆栈
@@ -69,6 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
+        self._access()
         parsed = urlparse(self.path)
 
         if parsed.path == "/api/health":
@@ -100,6 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         self._file(parsed.path)
 
     def do_POST(self) -> None:
+        self._access()
         if self.path != "/api/say":
             self.send_error(404)
             return

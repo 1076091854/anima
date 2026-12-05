@@ -3,7 +3,7 @@
   "appName": "有灵",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "http"
   },
   "android": {
     "allowMixedContent": true
