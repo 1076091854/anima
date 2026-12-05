@@ -109,6 +109,8 @@ try {
     if (Test-Path $steamCa) {
         Write-Host "检测到 Steam++ 证书，使用 OpenSSL 后端并信任它" -ForegroundColor DarkGray
         $gitArgs += @('-c', 'http.sslBackend=openssl', '-c', "http.sslCAInfo=$steamCa")
+        # Steam++ 的本地反代对 HTTP/2 与 Expect: 100-continue 兼容性差，会直接断开连接
+        $gitArgs += @('-c', 'http.version=HTTP/1.1', '-c', 'http.extraHeader=Expect:')
     }
 
     $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$Token"))
