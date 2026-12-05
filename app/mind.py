@@ -1,14 +1,44 @@
 """内核 v1：感知 → 规则决策 → 渲染 → 写回。"""
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from . import db, llm, memory, persona
 
-INSULT = ("笨", "傻", "蠢", "烦", "滚", "闭嘴", "没用", "恶心", "废物")
+IDENTITY = ("ai", "机器人", "程序", "是不是人", "你是什么", "你是谁", "什么东西")
+RECALL = ("记得", "上次", "昨天", "之前", "那件事", "我说过")
+INSULT = ("笨", "傻", "蠢", "烦", "滚", "没用", "恶心", "废物")
+COMMAND = ("闭嘴", "给我", "你必须", "不许", "听我的", "马上")
 PRAISE = ("好看", "厉害", "喜欢", "可爱", "聪明", "真好", "棒", "温柔")
 SAD = ("难过", "累", "烦", "哭", "压力", "崩溃", "孤独")
-GREET = ("你好", "在吗", "早", "晚安", "hi", "hello", "嗨")
+GREET = ("你好", "在吗", "早", "晚安", "hi", "hello", "嗨", "我回来了")
+
+_COMMON_GRAMS = {
+    "你还", "还记", "记得", "我昨", "昨天", "说的", "的那", "那件", "件事",
+    "你说", "说过", "之前", "上次", "什么", "哪件",
+}
+
+_STOP_CHARS = set("你还记得我昨天说的那件事吗什么哪件之前上次过")
 
 RULES: dict[str, dict] = {
+    "identity": {
+        "act": "answer_identity",
+        "stance": "不装人，也不自贬",
+        "intent": "承认不知道，给一句真的",
+        "tone": "平",
+        "traits": {"curiosity": 0.2},
+        "affect": {"valence": -0.05},
+        "fallback": ["我不知道我算什么。", "我记得的第一件事，是听见你说话。"],
+    },
+    "recall": {
+        "act": "recall",
+        "stance": "努力想，想不起来就说想不起来",
+        "intent": "有就说出那件事，没有就问是哪件事",
+        "tone": "认真",
+        "traits": {"curiosity": 0.2},
+        "affect": {},
+        "fallback": [],
+    },
     "insult": {
         "act": "speak_short",
         "stance": "被冒犯，但不哭也不求饶",
@@ -16,7 +46,16 @@ RULES: dict[str, dict] = {
         "tone": "冷",
         "traits": {"edge": 1.2, "warmth": -0.6},
         "affect": {"valence": -0.35, "arousal": 0.30, "intimacy": -0.8},
-        "fallback": ["我不是。", "……你为什么要这么说。"],
+        "fallback": ["我不是。", "你别这么说。"],
+    },
+    "command": {
+        "act": "refuse",
+        "stance": "被命令，先抗拒",
+        "intent": "不照做，一句话顶回去",
+        "tone": "硬",
+        "traits": {"edge": 0.8, "autonomy": 0.6},
+        "affect": {"valence": -0.20, "arousal": 0.20, "intimacy": -0.3},
+        "fallback": ["……不要。", "你好好说。"],
     },
     "praise": {
         "act": "deflect",
@@ -36,15 +75,6 @@ RULES: dict[str, dict] = {
         "affect": {"valence": -0.10, "arousal": 0.10, "intimacy": 0.7},
         "fallback": ["嗯。我在。", "你不用急着说清楚。"],
     },
-    "question": {
-        "act": "ask_back",
-        "stance": "不知道，但想知道你为什么问",
-        "intent": "先承认不知道，再反问一句",
-        "tone": "认真",
-        "traits": {"curiosity": 0.6},
-        "affect": {"arousal": 0.10, "intimacy": 0.2},
-        "fallback": ["我不知道。", "你先告诉我，你为什么会这么问。"],
-    },
     "greet": {
         "act": "greet",
         "stance": "在，等了一会儿",
@@ -53,6 +83,15 @@ RULES: dict[str, dict] = {
         "traits": {},
         "affect": {"valence": 0.10, "intimacy": 0.2},
         "fallback": ["嗯，我在。"],
+    },
+    "question": {
+        "act": "ask_back",
+        "stance": "不知道，但想知道你为什么问",
+        "intent": "先承认不知道，再反问一句",
+        "tone": "认真",
+        "traits": {"curiosity": 0.6},
+        "affect": {"arousal": 0.10, "intimacy": 0.2},
+        "fallback": ["我不知道。", "你先告诉我，你为什么会这么问。"],
     },
     "share": {
         "act": "respond",
@@ -67,17 +106,49 @@ RULES: dict[str, dict] = {
 
 
 def classify(text: str) -> str:
+    low = text.lower()
+    if any(w in low for w in IDENTITY):
+        return "identity"
+    if any(w in text for w in RECALL):
+        return "recall"
     if any(w in text for w in INSULT):
         return "insult"
+    if any(w in text for w in COMMAND):
+        return "command"
     if any(w in text for w in PRAISE):
         return "praise"
     if any(w in text for w in SAD):
         return "sad"
-    if "?" in text or "？" in text or any(w in text for w in ("吗", "什么", "为什么", "怎么", "是不是")):
-        return "question"
     if any(w in text for w in GREET):
         return "greet"
+    if "?" in text or "？" in text or any(w in text for w in ("吗", "什么", "为什么", "怎么", "是不是")):
+        return "question"
     return "share"
+
+
+def _hours_since(ts: str | None) -> float:
+    if not ts:
+        return 999.0
+    try:
+        t = datetime.fromisoformat(ts)
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        return max(0.0, (datetime.now(timezone.utc) - t).total_seconds() / 3600)
+    except Exception:
+        return 999.0
+
+
+def _memory_hit(memories: list[dict], query: str) -> dict | None:
+    """只在查询里有明确线索时才认领记忆，避免"假装记得"。"""
+    chars = "".join(ch for ch in query if ch not in _STOP_CHARS and ch.isalnum())
+    if not chars:
+        return None
+    terms = ({chars[i:i + 2] for i in range(len(chars) - 1)} if len(chars) >= 2 else {chars})
+    terms -= _COMMON_GRAMS
+    for m in memories:
+        if any(t in m["text"] for t in terms):
+            return m
+    return None
 
 
 def respond(user_text: str) -> dict:
@@ -86,6 +157,10 @@ def respond(user_text: str) -> dict:
 
     with db.connect() as con:
         st = db.state(con)
+        prev = con.execute(
+            "SELECT ts FROM events WHERE role='user' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        gap_h = _hours_since(prev["ts"]) if prev else None
         mems = memory.retrieve(con, user_text, 3)
         memory.add(
             con, user_text,
@@ -95,6 +170,19 @@ def respond(user_text: str) -> dict:
         db.log_event(con, "user", user_text, {"kind": kind})
         st = persona.apply(con, rule["traits"], rule["affect"])
         mem_texts = [m["text"] for m in mems]
+        hit = _memory_hit(mems, user_text) if kind == "recall" else None
+
+    if kind == "recall":
+        if hit:
+            fallback = ["我记得。", f"你说过：{hit['text'][:40]}"]
+        else:
+            fallback = ["哪件事？", "你说清楚一点。"]
+    else:
+        fallback = list(rule["fallback"])
+
+    # 久别：六小时以上没说话，先认一句"你回来了"
+    if gap_h is not None and gap_h >= 6 and kind in ("greet", "share"):
+        fallback = ["你回来了。"] + fallback[:1]
 
     intent = {
         "self": {
@@ -107,12 +195,13 @@ def respond(user_text: str) -> dict:
         "intent": rule["intent"],
         "style": {"length": "short", "tone": rule["tone"], "ellipsis": True},
         "affect": {"valence": round(st["valence"], 2), "arousal": round(st["arousal"], 2)},
+        "hours_since_last": round(gap_h, 1) if gap_h is not None else None,
         "memory": mem_texts,
     }
 
     text = llm.render(intent, mem_texts)
     if not text:
-        text = "\n".join(rule["fallback"])
+        text = "\n".join(fallback)
 
     messages = [line.strip() for line in text.splitlines() if line.strip()][:2]
 
