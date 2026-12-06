@@ -1,17 +1,16 @@
-# 把「有灵」重置到 t=0：只保留人格种子与出生记忆
-#
-# 会先自动停掉正在运行的内核服务（只匹配 `python -m app.main`），
-# 备份现有数据库，然后重建一个空白人格。
+# Reset Anima to t=0: keep only the persona seed and birth memories.
+# English-only output on purpose: Windows PowerShell 5.1 reads UTF-8 scripts
+# without a BOM as ANSI and breaks on Chinese punctuation.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
-Write-Host '停止内核服务…' -ForegroundColor DarkGray
+Write-Host 'Stopping kernel...' -ForegroundColor DarkGray
 Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like '*app.main*' } |
     ForEach-Object {
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-        Write-Host "  已停止 PID $($_.ProcessId)"
+        Write-Host "  stopped PID $($_.ProcessId)"
     }
 Start-Sleep -Seconds 1
 
@@ -23,15 +22,15 @@ if (Test-Path $db) {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
     $backup = Join-Path $backupDir "anima-$stamp.db"
     Copy-Item -LiteralPath $db -Destination $backup -Force
-    Write-Host "已备份: $backup" -ForegroundColor DarkGray
+    Write-Host "backup: $backup" -ForegroundColor DarkGray
 }
 
 Remove-Item "$db*" -Force -ErrorAction SilentlyContinue
 
 & python -c "import sys; sys.path.insert(0,'.'); from app import db; db.init(); print('OK')"
-if ($LASTEXITCODE -ne 0) { throw '重建失败' }
+if ($LASTEXITCODE -ne 0) { throw 'reinit failed' }
 
 Write-Host ''
-Write-Host '她回到了 t=0。' -ForegroundColor Green
-Write-Host '只有：人格种子 + 3 条出生记忆。没有对话，没有训练。' -ForegroundColor Green
-Write-Host '重新启动：.\scripts\run_server.ps1'
+Write-Host 'Done. She is back at t=0.' -ForegroundColor Green
+Write-Host 'Only the persona seed and 3 birth memories remain.' -ForegroundColor Green
+Write-Host 'Restart: .\scripts\run_server.ps1'

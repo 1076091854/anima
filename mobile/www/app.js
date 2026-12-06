@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const LS = 'anima.server';
+const DEFAULT_SERVER = 'https://youlinggong.serveousercontent.com';
 const isCap = !!window.Capacitor;
 let server = localStorage.getItem(LS) || (isCap ? '' : location.origin);
 let connected = false;
@@ -163,7 +164,7 @@ function updateState(s, recent) {
 }
 
 function showSetup(msg) {
-  $('serverInput').value = server || '';
+  $('serverInput').value = server || DEFAULT_SERVER;
   setErr(msg || (lastError ? '错误：' + lastError : ''));
   $('setup').hidden = false;
 }
