@@ -1,6 +1,7 @@
 """内核 v1：感知 → 规则决策 → 渲染 → 写回。"""
 from __future__ import annotations
 
+import random
 from datetime import datetime, timezone
 
 from . import config, db, inner, llm, memory, narrative, persona
@@ -201,6 +202,19 @@ def _repeat_count(text: str, recent: list[str]) -> int:
     return count
 
 
+def _preoccupation(con) -> dict | None:
+    """她心里正压着的事。不是每次都在想，越急越容易冒出来。"""
+    rows = con.execute(
+        "SELECT id, text, urgency FROM open_loops WHERE status='open' ORDER BY urgency DESC"
+    ).fetchall()
+    if not rows:
+        return None
+    top = rows[0]
+    if random.random() > min(0.6, float(top["urgency"]) * 0.5):
+        return None
+    return dict(top)
+
+
 def respond(user_text: str) -> dict:
     kind = classify(user_text)
 
@@ -210,6 +224,7 @@ def respond(user_text: str) -> dict:
         if repeat >= 1 and kind not in ("recall", "story"):
             kind = "repeat"
         rule = RULES[kind]
+        pre = _preoccupation(con)
 
         st = db.state(con)
         prev = con.execute(
@@ -264,6 +279,7 @@ def respond(user_text: str) -> dict:
         "mood": "低" if st["valence"] < -0.25 else ("好" if st["valence"] > 0.3 else "平"),
         "recent": recent[:3],
         "repeat": repeat,
+        "preoccupation": pre["text"] if pre else None,
         "hours_since_last": round(gap_h, 1) if gap_h is not None else None,
         "memory": mem_texts,
     }
