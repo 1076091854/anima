@@ -68,36 +68,56 @@ async function poll() {
   } catch (e) { /* ignore */ }
 }
 
-async function say(text) {
-  showTyping(true);
+function handleReply(d) {
+  showTyping(false);
+  if (!d || !d.ok) { addMsg('（她没接上话）', 'her'); return; }
+  if (d.fainted) {
+    if (d.messages && d.messages.length) {
+      d.messages.forEach((t) => addMsg(t, 'her'));
+    } else {
+      addMsg('（她昏过去了）', 'sys');
+    }
+    if (d.state) updateState(d.state);
+    return;
+  }
+  (d.messages || []).forEach((t, i) => setTimeout(() => addMsg(t, 'her'), i * 380));
+  if (d.state) updateState(d.state);
+  if (d.last_id) lastId = Math.max(lastId, d.last_id);
+  loadPulse();
+}
+
+async function postSay(text) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90000);
   try {
     const r = await fetch(api('/api/say'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
+      signal: ctrl.signal,
     });
-    const d = await r.json();
-    showTyping(false);
-    if (!d.ok) { addMsg('（她没接上话）', 'her'); return; }
-    if (d.fainted) {
-      if (d.messages && d.messages.length) {
-        d.messages.forEach((t) => addMsg(t, 'her'));
-      } else {
-        addMsg('（她昏过去了）', 'sys');
-      }
-      if (d.state) updateState(d.state);
-      return;
-    }
-    (d.messages || []).forEach((t, i) => setTimeout(() => addMsg(t, 'her'), i * 380));
-    if (d.state) updateState(d.state);
-    if (d.last_id) lastId = Math.max(lastId, d.last_id);
-    loadPulse();
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function say(text) {
+  showTyping(true);
+  try {
+    handleReply(await postSay(text));
   } catch (e) {
     showTyping(false);
     connected = false;
-    setStatus('离线');
+    setStatus('重连中…');
     setDot(false);
-    addMsg('（连不上她）', 'her');
+    if (await ping()) {
+      try {
+        handleReply(await postSay(text));
+        return;
+      } catch (e2) { /* fall through */ }
+    }
+    addMsg('（连不上她，正在重试）', 'sys');
   }
 }
 
@@ -332,17 +352,28 @@ async function loadPulse() {
   } catch (e) { /* ignore */ }
 }
 
-$('btnState').onclick = () => {
+function openSheet() {
   $('sheet').hidden = false;
+  document.body.style.overflow = 'hidden';
   loadDiary();
   loadMind();
   loadReport();
   loadStory();
   loadProviders();
   loadPulse();
-};
-$('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
-$('btnServer').onclick = () => { $('sheet').hidden = true; showSetup(); };
+}
+
+function closeSheet() {
+  $('sheet').hidden = true;
+  document.body.style.overflow = '';
+}
+
+$('btnState').onclick = openSheet;
+$('btnCloseSheet').onclick = closeSheet;
+$('sheet').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'sheet') closeSheet();
+});
+$('btnServer').onclick = () => { closeSheet(); showSetup(); };
 $('btnConnect').onclick = async () => {
   const v = normalize($('serverInput').value);
   if (!v) { setErr('地址不能为空'); return; }
@@ -361,6 +392,16 @@ $('btnConnect').onclick = async () => {
 };
 
 setInterval(poll, 15000);
+
+// 心跳：断线后自动重连，不再卡在「离线」直到刷新
+let lastPingAt = 0;
+setInterval(async () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!connected || Date.now() - lastPingAt > 30000) {
+    lastPingAt = Date.now();
+    await ping();
+  }
+}, 10000);
 
 (async function boot() {
   if (!server) { showSetup(); return; }

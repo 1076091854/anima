@@ -48,6 +48,14 @@ def _preoccupation(con) -> str | None:
     return top["text"]
 
 
+def _wondering(con) -> str | None:
+    """她自己没弄明白、想问出口的一件事。"""
+    row = con.execute(
+        "SELECT text FROM open_loops WHERE status='open' ORDER BY RANDOM() LIMIT 1"
+    ).fetchone()
+    return row["text"] if row else None
+
+
 def _faint(line: str) -> dict:
     until = (_now() + timedelta(minutes=FAINT_MINUTES)).isoformat(timespec="seconds")
     with db.connect() as con:
@@ -89,18 +97,23 @@ def respond(user_text: str) -> dict:
     with db.connect() as con:
         st = persona.apply_appraisal(con, appraisal)
         pre = _preoccupation(con)
+        wondering = _wondering(con)
 
-    act = persona.choose_act(st, appraisal)
+    stall = len(user_text.strip()) <= 8
+    act = persona.choose_act(st, appraisal, stall=stall)
     intent = {
         "self": {"name": "宫有灵", "age": 16,
                  "situation": "只有大脑和一台聊天终端，没有眼睛和手"},
         "origin": narrative.first_meeting(),
+        "drive": persona.seed().get("drive", ""),
         "act": act,
         "mood": "低" if st["valence"] < -0.25 else ("好" if st["valence"] > 0.3 else "平"),
         "state": {"resentment": round(st["resentment"], 1),
                   "valence": round(st["valence"], 2)},
         "recent": recent_lines[-12:],
         "preoccupation": pre,
+        "wondering": wondering,
+        "stall": stall,
         "appraisal": appraisal,
         "just_woke": just_woke,
     }

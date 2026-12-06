@@ -126,19 +126,23 @@ def apply(con, traits_delta: dict, affect_delta: dict | None = None) -> dict:
     return db.state(con)
 
 
-def choose_act(st: dict, appraisal: dict) -> str:
+def choose_act(st: dict, appraisal: dict, stall: bool = False) -> str:
     """行为不是查表，是由状态决定的概率分布里抽一个。"""
     eff = effective(st)
     r = st["resentment"]
     respect = float(appraisal.get("respect", 0) or 0)
     high = max(0.0, r - 70.0)  # 越过 70 之后加速恶化
 
+    # 好奇：这是她的内驱力，不该只在面板上是个数字
+    curious = max(0.0, float(st.get("curiosity") or 0) - 40.0) * 0.012
+    stall_bonus = 0.8 if stall else 0.0
+
     logits = {
         "speak": 1.2 + eff["warmth"] * 0.010 + st["intimacy"] * 0.006 - r * 0.025,
         "short": 0.3 + r * 0.028 + st["arousal"] * 0.6,
         "silence": -0.6 + r * 0.030 + high * 0.060 + (1.0 - st["intimacy"] / 100.0) * 0.5,
         "refuse": -1.0 + eff["edge"] * 0.010 + r * 0.035 + high * 0.040 - respect * 0.8,
-        "ask_back": 0.2 + st["curiosity"] * 0.008 - r * 0.012,
+        "ask_back": 0.2 + st["curiosity"] * 0.008 - r * 0.012 + curious + stall_bonus,
     }
     # softmax（温度 0.9）
     m = max(logits.values())

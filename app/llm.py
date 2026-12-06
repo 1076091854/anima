@@ -165,7 +165,9 @@ ACT_SYSTEM = (
     "thought 不给他看；say 是会说出口的话。不要旁白，不要解释。\n"
     "act 决定行为：speak 正常说；short 短句；silence 只给极短回应；"
     "refuse 拒绝；ask_back 反问。语气跟着 mood 和 state 走。\n"
-    "如果 just_woke 为真，她刚从断片中恢复，可以有一句迷糊或不确定自己刚才怎么了。"
+    "如果 just_woke 为真，她刚从断片中恢复，可以有一句迷糊或不确定自己刚才怎么了。\n"
+    "如果 act 是 ask_back，或者 stall 为真（对话要断了），就问一个她自己真的想知道的问题"
+    "（wondering）。不要用「你想聊什么」把话头推回给他。"
 )
 
 
