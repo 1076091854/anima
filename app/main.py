@@ -8,7 +8,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import config, consolidate, db, memory, mind, proactive
+from . import config, consolidate, db, memory, mind, proactive, report
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -128,6 +128,12 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT ts, type, text FROM mind_log ORDER BY id DESC LIMIT ?", (limit,)
                 ).fetchall()
             self._json({"mind": [dict(r) for r in rows]})
+            return
+
+        if parsed.path == "/api/report":
+            raw = (parse_qs(parsed.query).get("days") or ["7"])[0]
+            days = int(raw) if raw.isdigit() else 7
+            self._json(report.weekly(days))
             return
 
         self._file(parsed.path)

@@ -200,7 +200,26 @@ async function loadMind() {
   } catch (e) { /* ignore */ }
 }
 
-$('btnState').onclick = () => { $('sheet').hidden = false; loadDiary(); loadMind(); };
+async function loadReport() {
+  try {
+    const r = await fetch(api('/api/report?days=7'));
+    const d = await r.json();
+    const ul = $('report');
+    ul.innerHTML = '';
+    (d.lines || []).forEach((line) => {
+      const li = document.createElement('li');
+      li.textContent = line;
+      ul.appendChild(li);
+    });
+  } catch (e) { /* ignore */ }
+}
+
+$('btnState').onclick = () => {
+  $('sheet').hidden = false;
+  loadDiary();
+  loadMind();
+  loadReport();
+};
 $('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
 $('btnServer').onclick = () => { $('sheet').hidden = true; showSetup(); };
 $('btnConnect').onclick = async () => {

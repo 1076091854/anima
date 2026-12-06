@@ -83,6 +83,13 @@ CREATE TABLE IF NOT EXISTS mind_log (
   meta TEXT DEFAULT '{}'
 );
 
+CREATE TABLE IF NOT EXISTS persona_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  warmth REAL, edge REAL, curiosity REAL, stability REAL, autonomy REAL,
+  intimacy REAL, trust REAL
+);
+
 CREATE INDEX IF NOT EXISTS idx_mem_ts ON memories(ts);
 CREATE INDEX IF NOT EXISTS idx_evt_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS idx_mind_ts ON mind_log(ts);
@@ -124,6 +131,18 @@ def init() -> None:
             con.execute(
                 "INSERT INTO relationship(id, intimacy, trust, unresolved, updated_at) VALUES(1, 0, 0, '[]', ?)",
                 (now(),),
+            )
+
+        # 五维历史快照：第一次启动时留一个 t=0 的基线，周报才有得比
+        cur = con.execute("SELECT COUNT(*) AS n FROM persona_snapshots").fetchone()
+        if cur["n"] == 0:
+            p = con.execute("SELECT * FROM persona_state WHERE id = 1").fetchone()
+            r = con.execute("SELECT * FROM relationship WHERE id = 1").fetchone()
+            con.execute(
+                "INSERT INTO persona_snapshots(ts, warmth, edge, curiosity, stability, autonomy, intimacy, trust)"
+                " VALUES(?,?,?,?,?,?,?,?)",
+                (now(), p["warmth"], p["edge"], p["curiosity"], p["stability"],
+                 p["autonomy"], r["intimacy"], r["trust"]),
             )
         cur = con.execute("SELECT COUNT(*) AS n FROM open_loops").fetchone()
         if cur["n"] == 0:

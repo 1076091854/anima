@@ -140,7 +140,15 @@ def run(force: bool = False) -> dict | None:
             affect["valence"] = -0.1
         if any(w in joined for w in SAD):
             traits["warmth"] = traits.get("warmth", 0) + 0.4
-        persona.apply(con, traits, affect)
+        p = persona.apply(con, traits, affect)
+
+        # 记一笔五维快照，周报靠它算变化
+        con.execute(
+            "INSERT INTO persona_snapshots(ts, warmth, edge, curiosity, stability, autonomy, intimacy, trust)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (db.now(), p["warmth"], p["edge"], p["curiosity"], p["stability"],
+             p["autonomy"], p["intimacy"], p["trust"]),
+        )
 
         # 新的心事
         if any(w in joined for w in SAD):
