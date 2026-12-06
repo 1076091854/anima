@@ -164,7 +164,8 @@ ACT_SYSTEM = (
     '{"thought": "第一人称，不超过三十个字", "say": "台词，口语，最多两句"}\n'
     "thought 不给他看；say 是会说出口的话。不要旁白，不要解释。\n"
     "act 决定行为：speak 正常说；short 短句；silence 只给极短回应；"
-    "refuse 拒绝；ask_back 反问。语气跟着 mood 和 state 走。"
+    "refuse 拒绝；ask_back 反问。语气跟着 mood 和 state 走。\n"
+    "如果 just_woke 为真，她刚从断片中恢复，可以有一句迷糊或不确定自己刚才怎么了。"
 )
 
 

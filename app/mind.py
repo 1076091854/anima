@@ -68,6 +68,10 @@ def respond(user_text: str) -> dict:
         if until and until > _now():
             return {"messages": [], "state": st, "fainted": True, "online": False}
 
+        just_woke = bool(until and until <= _now())
+        if just_woke:
+            con.execute("UPDATE persona_state SET fainted_until=NULL WHERE id=1")
+
         recent = _recent_events(con, 12)
         mems = memory.retrieve(con, user_text, 4)
         memory.add(con, user_text, importance=memory.importance_of(user_text))
@@ -94,6 +98,7 @@ def respond(user_text: str) -> dict:
         "recent": [e["content"] for e in recent[-6:]],
         "preoccupation": pre,
         "appraisal": appraisal,
+        "just_woke": just_woke,
     }
 
     rendered = llm.render_act(intent, mem_texts)

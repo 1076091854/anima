@@ -147,6 +147,9 @@ function updateState(s, recent) {
   if (s.fainted_until && new Date(s.fainted_until) > new Date()) {
     setStatus('昏迷中');
     setDot(false);
+  } else if (connected) {
+    setStatus('在线');
+    setDot(true);
   }
   if (recent && recent.length) {
     $('memories').innerHTML = '';
