@@ -60,7 +60,7 @@ def _template(kind: str, gap_h: float | None) -> str:
 
 def compose(kind: str, state: dict, memories: list[str],
             gap_h: float | None, user_text: str) -> str:
-    if llm.config.ONLINE:
+    if config.online():
         intent = {
             "self": {"name": "宫有灵", "age": 16,
                      "situation": "只有大脑和一台聊天终端，没有眼睛和手"},

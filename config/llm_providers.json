@@ -1,0 +1,18 @@
+{
+  "note": "任何 OpenAI 兼容接口都可以加在这里。key 只从环境变量读，不写进本文件。",
+  "active": "deepseek",
+  "providers": {
+    "deepseek": {
+      "name": "DeepSeek 官方",
+      "base_url": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "api_key_env": "DEEPSEEK_API_KEY"
+    },
+    "relay": {
+      "name": "中转站（OpenAI 兼容）",
+      "base_url": "https://你的中转站域名/v1",
+      "model": "gpt-4o-mini",
+      "api_key_env": "RELAY_API_KEY"
+    }
+  }
+}

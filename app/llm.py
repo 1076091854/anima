@@ -19,10 +19,11 @@ THOUGHT_SYSTEM = (
 
 
 def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | None:
-    if not config.ONLINE:
+    provider = config.provider()
+    if not provider or not provider.online:
         return None
     payload = {
-        "model": config.DEEPSEEK_MODEL,
+        "model": provider.model,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
@@ -31,10 +32,10 @@ def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | 
         "max_tokens": max_tokens,
     }
     req = urllib.request.Request(
-        f"{config.DEEPSEEK_BASE_URL}/chat/completions",
+        f"{provider.base_url}/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
         headers={
-            "Authorization": f"Bearer {config.DEEPSEEK_API_KEY}",
+            "Authorization": f"Bearer {provider.api_key}",
             "Content-Type": "application/json",
         },
         method="POST",

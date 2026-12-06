@@ -11,6 +11,19 @@
 - 仓库名从 `L.O.V.E` 改为 `anima`（GitHub 仓库名只允许 ASCII），中文名放在标题与描述中
 - 规划稿文件更名为 `有灵_任务规划.md`
 
+## [0.11.0] - 2026-12-06
+
+### 新增
+- **模型通道可切换**：任何 OpenAI 兼容接口（官方 / 中转站 / 自建）都只是配置项
+  - `config/llm_providers.json`：通道定义（base_url / model / key 环境变量）
+  - `data/settings.json`：当前选中的通道（运行时切换，不入库）
+  - `GET /api/providers`、`POST /api/providers/switch`
+  - 手机端「状态 → 模型通道」直接点选
+- 环境变量可覆盖通道的 base_url / model（`RELAY_BASE_URL` 等）
+
+### 说明
+- key 只从 `.env` 读取，不写进任何配置文件，不进 git
+
 ## [0.10.0] - 2026-12-06
 
 ### 新增

@@ -161,6 +161,13 @@ body {
 .diary li { white-space: pre-wrap; line-height: 1.6; }
 .mind li { color: #9a9ab0; font-style: italic; }
 .report li { color: #b9b9c8; }
+.providers { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  border-radius: 999px; padding: 8px 14px; font-size: 12px;
+}
+.chip.active { border-color: var(--accent); color: #cfcfff; background: #1a1a2a; }
+.chip.off { color: var(--muted); }
 
 .link { margin-top: 14px; background: none; border: 0; color: var(--accent); padding: 0; font-size: 12px; }
 

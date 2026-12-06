@@ -14,7 +14,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import db, inner, llm
+from . import config, db, inner, llm
 
 IDLE_HOURS = float(os.environ.get("ANIMA_PROACTIVE_IDLE_HOURS", "3"))
 GAP_HOURS = float(os.environ.get("ANIMA_PROACTIVE_GAP_HOURS", "6"))
@@ -76,7 +76,7 @@ def _pick_loop(con):
 
 def _compose(loop) -> str:
     text = loop["text"] if loop else ""
-    if llm.config.ONLINE:
+    if config.online():
         intent = {
             "self": {
                 "name": "宫有灵",

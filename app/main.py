@@ -85,14 +85,19 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
 
         if parsed.path == "/api/health":
-            self._json({"ok": True, "online": config.ONLINE, "name": "宫有灵"})
+            self._json({"ok": True, "online": config.online(), "name": "宫有灵"})
+            return
+
+        if parsed.path == "/api/providers":
+            self._json({"active": config.active_key(),
+                        "providers": config.public_providers()})
             return
 
         if parsed.path == "/api/state":
             with db.connect() as con:
                 self._json({
                     "state": db.state(con),
-                    "online": config.ONLINE,
+                    "online": config.online(),
                     "recent": memory.recent(con, 5),
                 })
             return
@@ -151,6 +156,21 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/consolidate":
             force = (parse_qs(parsed.query).get("force") or ["0"])[0] == "1"
             self._json({"ok": True, "result": consolidate.run(force=force)})
+            return
+
+        if parsed.path == "/api/providers/switch":
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                key = json.loads(raw or b"{}").get("key", "")
+            except Exception:
+                key = ""
+            try:
+                config.set_active(key)
+            except KeyError:
+                self._json({"ok": False, "error": "unknown provider"}, 400)
+                return
+            self._json({"ok": True, "active": key})
             return
 
         if parsed.path != "/api/say":

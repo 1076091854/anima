@@ -214,11 +214,39 @@ async function loadReport() {
   } catch (e) { /* ignore */ }
 }
 
+async function loadProviders() {
+  try {
+    const r = await fetch(api('/api/providers'));
+    const d = await r.json();
+    const box = $('providers');
+    box.innerHTML = '';
+    (d.providers || []).forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (p.active ? ' active' : '') + (p.online ? '' : ' off');
+      b.textContent = p.name + (p.online ? '' : '（未配 key）');
+      b.onclick = async () => {
+        try {
+          await fetch(api('/api/providers/switch'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key: p.key }),
+          });
+          await loadProviders();
+          await ping();
+        } catch (e) { /* ignore */ }
+      };
+      box.appendChild(b);
+    });
+  } catch (e) { /* ignore */ }
+}
+
 $('btnState').onclick = () => {
   $('sheet').hidden = false;
   loadDiary();
   loadMind();
   loadReport();
+  loadProviders();
 };
 $('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
 $('btnServer').onclick = () => { $('sheet').hidden = true; showSetup(); };

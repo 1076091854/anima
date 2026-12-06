@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from . import db, inner, llm, memory, persona
+from . import config, db, inner, llm, memory, persona
 
 IDENTITY = ("ai", "机器人", "程序", "是不是人", "你是什么", "你是谁", "什么东西")
 RECALL = ("记得", "上次", "昨天", "之前", "那件事", "我说过")
@@ -215,4 +215,4 @@ def respond(user_text: str) -> dict:
         st = db.state(con)
 
     return {"messages": messages, "state": st, "act": rule["act"],
-            "thought": thought, "online": llm.config.ONLINE}
+            "thought": thought, "online": config.online()}
