@@ -8,7 +8,7 @@ from __future__ import annotations
 import random
 from datetime import datetime, timedelta, timezone
 
-from . import config, db, inner, llm, memory, narrative, persona
+from . import config, continuity, db, inner, llm, memory, narrative, persona
 
 FAINT_MINUTES = 5
 
@@ -92,6 +92,8 @@ def respond(user_text: str) -> dict:
         memory.add(con, user_text, importance=memory.importance_of(user_text))
         db.log_event(con, "user", user_text, {})
         mem_texts = [m["text"] for m in mems]
+        topic = continuity.last_topic(con)
+        recall = continuity.pick_recall(con, user_text, recent_lines + [user_text])
 
     appraisal = llm.appraise(user_text, recent_lines, st)
     if not appraisal:
@@ -103,8 +105,12 @@ def respond(user_text: str) -> dict:
         wondering = _wondering(con)
 
     stall = len(user_text.strip()) <= 8
+    # 他情绪不好时，先接住他，不要拿自己的议程压过去
+    valence = float(appraisal.get("valence", 0) or 0)
+    agenda_ok = valence >= -0.2
     act = persona.choose_act(st, appraisal, stall=stall)
     intent = {
+        "heard": user_text,
         "self": {"name": "宫有灵", "age": 16,
                  "situation": "只有大脑和一台聊天终端，没有眼睛和手"},
         "origin": narrative.first_meeting(),
@@ -114,8 +120,10 @@ def respond(user_text: str) -> dict:
         "state": {"resentment": round(st["resentment"], 1),
                   "valence": round(st["valence"], 2)},
         "recent": recent_lines[-12:],
+        "topic": topic,
+        "recall": recall,
         "preoccupation": pre,
-        "wondering": wondering,
+        "wondering": wondering if agenda_ok else None,
         "stall": stall,
         "last_said": last_said,
         "appraisal": appraisal,
@@ -146,6 +154,8 @@ def respond(user_text: str) -> dict:
         "act": act,
         "thought": thought,
         "appraisal": appraisal,
+        "topic": topic,
+        "recall": recall,
         "fainted": False,
         "online": True,
     }
