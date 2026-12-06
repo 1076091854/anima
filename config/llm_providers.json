@@ -29,6 +29,13 @@
       "base_url": "https://fengchao-api.com/v1",
       "model": "deepseek-v4.1-flash",
       "api_key_env": "FENGCHAO_GPT_API_KEY"
+    },
+    "dsh": {
+      "name": "DSH（DeepSeek 官方）",
+      "protocol": "openai",
+      "base_url": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "api_key_env": "DSH_API_KEY"
     }
   }
 }
