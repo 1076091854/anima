@@ -89,6 +89,10 @@ body {
 }
 
 .msg time { display: block; margin-top: 3px; font-size: 10px; color: var(--muted); }
+.msg.sys {
+  align-self: center; background: none; color: var(--muted);
+  font-size: 12px; padding: 2px 0;
+}
 
 .typing { display: flex; gap: 4px; align-items: center; }
 .typing i {

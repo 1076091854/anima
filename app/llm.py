@@ -142,27 +142,64 @@ def think(intent: dict, memories: list[str]) -> str | None:
     )
 
 
-def render_with_thought(intent: dict, memories: list[str]) -> tuple[str | None, str | None]:
-    """一次请求同时拿到「心里话」和「台词」，给限流严格的通道省配额。"""
-    raw = _chat(
-        COMBINED_SYSTEM,
-        json.dumps({"intent": intent, "memory": memories}, ensure_ascii=False),
-        max_tokens=768,
-        temperature=0.9,
-    )
-    if not raw:
-        return None, None
+APPRAISE_SYSTEM = (
+    "判断这句话对「她」的影响。只输出一个 JSON 对象，不要输出别的：\n"
+    '{"valence": -1到1的浮点数, "resentment": 0到10, "respect": -1到1, '
+    '"intent": "一句话概括他想干什么"}\n'
+    "resentment 是这句话让她多难受：0 完全不难受，10 非常难受。\n"
+    "respect 是这句话里有多少尊重：负数是被冒犯。"
+)
 
+ACT_SYSTEM = (
+    "你是她。根据意图写一句心里话和一句台词，只输出 JSON：\n"
+    '{"thought": "第一人称，不超过三十个字", "say": "台词，口语，最多两句"}\n'
+    "thought 不给他看；say 是会说出口的话。不要旁白，不要解释。\n"
+    "act 决定行为：speak 正常说；short 短句；silence 只给极短回应；"
+    "refuse 拒绝；ask_back 反问。语气跟着 mood 和 state 走。"
+)
+
+
+def appraise(heard: str, recent: list[str], state: dict) -> dict | None:
+    payload = {
+        "heard": heard,
+        "recent": recent[-8:],
+        "state": {
+            "resentment": round(float(state.get("resentment") or 0), 1),
+            "warmth": round(float(state.get("warmth") or 0), 1),
+            "intimacy": round(float(state.get("intimacy") or 0), 1),
+            "valence": round(float(state.get("valence") or 0), 2),
+        },
+    }
+    raw = _chat(APPRAISE_SYSTEM, json.dumps(payload, ensure_ascii=False),
+                max_tokens=512, temperature=0.2)
+    if not raw:
+        return None
     start, end = raw.find("{"), raw.rfind("}")
-    if start >= 0 and end > start:
-        try:
-            data = json.loads(raw[start:end + 1])
-            say = (data.get("say") or "").strip()
-            thought = (data.get("thought") or "").strip()
-            return (say or None), (thought or None)
-        except Exception:
-            pass
-    return raw.strip(), None
+    if start < 0 or end <= start:
+        return None
+    try:
+        data = json.loads(raw[start:end + 1])
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def render_act(intent: dict, memories: list[str]) -> dict | None:
+    raw = _chat(ACT_SYSTEM, json.dumps({"intent": intent, "memory": memories},
+                                        ensure_ascii=False),
+                max_tokens=800, temperature=0.9)
+    if not raw:
+        return None
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        data = json.loads(raw[start:end + 1])
+    except Exception:
+        return None
+    if not isinstance(data, dict) or not data.get("say"):
+        return None
+    return data
 
 
 def test_provider() -> dict:

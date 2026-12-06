@@ -78,6 +78,15 @@ async function say(text) {
     const d = await r.json();
     showTyping(false);
     if (!d.ok) { addMsg('（她没接上话）', 'her'); return; }
+    if (d.fainted) {
+      if (d.messages && d.messages.length) {
+        d.messages.forEach((t) => addMsg(t, 'her'));
+      } else {
+        addMsg('（她昏过去了）', 'sys');
+      }
+      if (d.state) updateState(d.state);
+      return;
+    }
     (d.messages || []).forEach((t, i) => setTimeout(() => addMsg(t, 'her'), i * 380));
     if (d.state) updateState(d.state);
     if (d.last_id) lastId = Math.max(lastId, d.last_id);
@@ -134,6 +143,11 @@ function updateState(s, recent) {
   $('barValence').style.width = Math.round(((s.valence + 1) / 2) * 100) + '%';
   $('barIntimacy').style.width = Math.round(s.intimacy) + '%';
   $('barCuriosity').style.width = Math.round(s.curiosity) + '%';
+  $('barResentment').style.width = Math.round(Math.min(100, s.resentment || 0)) + '%';
+  if (s.fainted_until && new Date(s.fainted_until) > new Date()) {
+    setStatus('昏迷中');
+    setDot(false);
+  }
   if (recent && recent.length) {
     $('memories').innerHTML = '';
     recent.slice(0, 5).forEach((m) => {

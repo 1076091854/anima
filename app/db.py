@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS persona_state (
   autonomy REAL DEFAULT 35,
   valence REAL DEFAULT 0,
   arousal REAL DEFAULT 0.3,
+  resentment REAL DEFAULT 0,
+  dosage REAL DEFAULT 0,
+  scar_edge REAL DEFAULT 0,
+  scar_warmth REAL DEFAULT 0,
+  fainted_until TEXT,
   updated_at TEXT
 );
 
@@ -118,6 +123,7 @@ def init() -> None:
     traits = seed["traits"]
     with connect() as con:
         con.executescript(SCHEMA)
+        _migrate(con)
         cur = con.execute("SELECT COUNT(*) AS n FROM persona_state").fetchone()
         if cur["n"] == 0:
             con.execute(
@@ -169,13 +175,26 @@ def init() -> None:
                     )
 
 
+def _migrate(con) -> None:
+    """给老数据库补上 v2 的列。"""
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(persona_state)")}
+    for name, ddl in (
+        ("resentment", "ALTER TABLE persona_state ADD COLUMN resentment REAL DEFAULT 0"),
+        ("dosage", "ALTER TABLE persona_state ADD COLUMN dosage REAL DEFAULT 0"),
+        ("scar_edge", "ALTER TABLE persona_state ADD COLUMN scar_edge REAL DEFAULT 0"),
+        ("scar_warmth", "ALTER TABLE persona_state ADD COLUMN scar_warmth REAL DEFAULT 0"),
+        ("fainted_until", "ALTER TABLE persona_state ADD COLUMN fainted_until TEXT"),
+    ):
+        if name not in cols:
+            con.execute(ddl)
+
+
 def state(con) -> dict:
     p = dict(con.execute("SELECT * FROM persona_state WHERE id = 1").fetchone())
     r = dict(con.execute("SELECT * FROM relationship WHERE id = 1").fetchone())
     p["intimacy"] = r["intimacy"]
     p["trust"] = r["trust"]
     p.pop("id", None)
-    p.pop("updated_at", None)
     return p
 
 
