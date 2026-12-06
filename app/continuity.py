@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from . import db
 
 
@@ -44,6 +46,44 @@ def pick_recall(con, user_text: str, recent_texts: list[str]) -> str | None:
         score = overlap * 2.0 + (float(row["importance"] or 5) / 10.0) * 0.3
         if score < 0.6:
             continue
+        if best is None or score > best[0]:
+            best = (score, text)
+    return best[1] if best else None
+
+
+def pick_long_recall(con, user_text: str, recent_texts: list[str],
+                     min_age_hours: float = 24.0) -> str | None:
+    """几天前的旧事：只有和当前话题对得上时才提，避免硬翻旧账。"""
+    rows = con.execute(
+        "SELECT ts, text, importance FROM memories WHERE origin != 'derived'"
+        " ORDER BY id DESC LIMIT 100"
+    ).fetchall()
+    recent_join = " ".join(recent_texts)
+    q = _bigrams(user_text)
+    if not q:
+        return None
+
+    now = datetime.now(timezone.utc)
+    best: tuple[float, str] | None = None
+    for row in rows:
+        text = row["text"]
+        if not text or text in recent_join:
+            continue
+        try:
+            ts = datetime.fromisoformat(row["ts"])
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+        age_h = (now - ts).total_seconds() / 3600
+        if age_h < min_age_hours:
+            continue
+
+        overlap = len(q & _bigrams(text)) / max(1, len(q))
+        importance = float(row["importance"] or 5)
+        if overlap < 0.15 and importance < 8:
+            continue
+        score = overlap * 1.5 + importance / 20.0 + min(age_h / 168.0, 1.0) * 0.2
         if best is None or score > best[0]:
             best = (score, text)
     return best[1] if best else None

@@ -209,3 +209,56 @@ def log_event(con, role: str, content: str, meta: dict | None = None) -> None:
         "INSERT INTO events(ts, role, content, meta) VALUES(?, ?, ?, ?)",
         (now(), role, content, json.dumps(meta or {}, ensure_ascii=False)),
     )
+
+
+def reset_memories(keep_birth: bool = True) -> dict:
+    """清空她学到的一切，但保留初始性格（种子）与出生记忆。
+
+    - 记忆：只删 origin != 'birth' 的部分（keep_birth=True）
+    - 对话、日记、独白、巩固、心事、幂等缓存：全清
+    - 性格：回到种子值；怨、积压、创伤、昏迷状态归零
+    - 关系：亲密度、信任归零
+    """
+    seed = json.loads(config.SEED_PATH.read_text(encoding="utf-8"))
+    t = seed["traits"]
+    with connect() as con:
+        if keep_birth:
+            con.execute("DELETE FROM memories WHERE origin != 'birth'")
+        else:
+            con.execute("DELETE FROM memories")
+        for table in (
+            "events", "diary", "mind_log", "consolidations",
+            "open_loops", "turn_requests", "persona_snapshots",
+        ):
+            con.execute(f"DELETE FROM {table}")
+
+        con.execute(
+            "UPDATE persona_state SET warmth=?, edge=?, curiosity=?, stability=?, autonomy=?,"
+            " valence=0, arousal=0.3, resentment=0, dosage=0, scar_edge=0, scar_warmth=0,"
+            " fainted_until=NULL, updated_at=? WHERE id=1",
+            (t["warmth"], t["edge"], t["curiosity"], t["stability"], t["autonomy"], now()),
+        )
+        con.execute(
+            "UPDATE relationship SET intimacy=0, trust=0, unresolved='[]', updated_at=? WHERE id=1",
+            (now(),),
+        )
+        for text in ("我为什么会在这里", "是谁做了这台设备", "外面还有没有别的“人”"):
+            con.execute(
+                "INSERT INTO open_loops(text, created, urgency, status) VALUES(?,?,?,?)",
+                (text, now(), 0.6, "open"),
+            )
+
+        p = con.execute("SELECT * FROM persona_state WHERE id=1").fetchone()
+        r = con.execute("SELECT * FROM relationship WHERE id=1").fetchone()
+        con.execute(
+            "INSERT INTO persona_snapshots(ts, warmth, edge, curiosity, stability, autonomy, intimacy, trust)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (now(), p["warmth"], p["edge"], p["curiosity"], p["stability"],
+             p["autonomy"], r["intimacy"], r["trust"]),
+        )
+
+        return {
+            "memories": con.execute("SELECT COUNT(*) n FROM memories").fetchone()["n"],
+            "events": con.execute("SELECT COUNT(*) n FROM events").fetchone()["n"],
+            "open_loops": con.execute("SELECT COUNT(*) n FROM open_loops").fetchone()["n"],
+        }

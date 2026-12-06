@@ -94,6 +94,7 @@ def respond(user_text: str) -> dict:
         mem_texts = [m["text"] for m in mems]
         topic = continuity.last_topic(con)
         recall = continuity.pick_recall(con, user_text, recent_lines + [user_text])
+        long_recall = continuity.pick_long_recall(con, user_text, recent_lines + [user_text])
 
     appraisal = llm.appraise(user_text, recent_lines, st)
     if not appraisal:
@@ -122,6 +123,7 @@ def respond(user_text: str) -> dict:
         "recent": recent_lines[-12:],
         "topic": topic,
         "recall": recall,
+        "long_recall": long_recall,
         "preoccupation": pre,
         "wondering": wondering if agenda_ok else None,
         "stall": stall,
@@ -156,6 +158,7 @@ def respond(user_text: str) -> dict:
         "appraisal": appraisal,
         "topic": topic,
         "recall": recall,
+        "long_recall": long_recall,
         "fainted": False,
         "online": True,
     }
