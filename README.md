@@ -129,6 +129,7 @@ anima/
 | `deepseek` | openai | DeepSeek 官方 |
 | `relay` | openai | 任意 OpenAI 兼容中转站 |
 | `fengchao` | anthropic | 风巢（Claude 中转，Claude Code 那类） |
+| `fengchao-gpt` | openai | 风巢 GPT 通道（`deepseek-v4.1-flash`，推理模型） |
 
 接一个中转站：
 

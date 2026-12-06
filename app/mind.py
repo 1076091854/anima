@@ -157,7 +157,11 @@ def _memory_hit(memories: list[dict], query: str) -> dict | None:
     terms = ({chars[i:i + 2] for i in range(len(chars) - 1)} if len(chars) >= 2 else {chars})
     terms -= _COMMON_GRAMS
     for m in memories:
-        if any(t in m["text"] for t in terms):
+        text = m["text"]
+        quoted = user_text
+        if text in (quoted, f"他说：「{quoted}」", f"你说过：{quoted}"):
+            continue
+        if any(t in text for t in terms):
             return m
     return None
 
@@ -183,13 +187,13 @@ def respond(user_text: str) -> dict:
         mem_texts = [m["text"] for m in mems]
         hit = _memory_hit(mems, user_text) if kind == "recall" else None
 
-        # 独白：先说给自己听
-        thought = inner.compose(kind, st, mem_texts, gap_h, user_text)
-        inner.log(con, kind, thought, {"act": rule["act"]})
-
     if kind == "recall":
         if hit:
-            fallback = ["我记得。", f"你说过：{hit['text'][:40]}"]
+            text = hit["text"]
+            for prefix in ("他说：", "她说："):
+                if text.startswith(prefix):
+                    text = text[len(prefix):]
+            fallback = ["我记得。", f"你说过：{text[:40]}"]
         else:
             fallback = ["哪件事？", "你说清楚一点。"]
     elif kind == "story":
@@ -216,13 +220,19 @@ def respond(user_text: str) -> dict:
         "memory": mem_texts,
     }
 
-    text = llm.render(intent, mem_texts)
+    text = None
+    thought = None
+    if config.online():
+        text, thought = llm.render_with_thought(intent, mem_texts)
     if not text:
         text = "\n".join(fallback)
+    if not thought:
+        thought = inner.template(kind, gap_h)
 
     messages = [line.strip() for line in text.splitlines() if line.strip()][:2]
 
     with db.connect() as con:
+        inner.log(con, kind, thought, {"act": rule["act"]})
         for m in messages:
             db.log_event(con, "her", m, {"kind": kind, "act": rule["act"]})
         st = db.state(con)

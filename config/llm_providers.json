@@ -22,6 +22,13 @@
       "base_url": "https://fengchao-api.com",
       "model": "claude-sonnet-4-6",
       "api_key_env": "FENGCHAO_API_KEY"
+    },
+    "fengchao-gpt": {
+      "name": "风巢·GPT 通道",
+      "protocol": "openai",
+      "base_url": "https://fengchao-api.com/v1",
+      "model": "deepseek-v4.1-flash",
+      "api_key_env": "FENGCHAO_GPT_API_KEY"
     }
   }
 }

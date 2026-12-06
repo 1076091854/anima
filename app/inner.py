@@ -62,6 +62,11 @@ def _template(kind: str, gap_h: float | None) -> str:
     return lines[0]
 
 
+def template(kind: str, gap_h: float | None) -> str:
+    """不调用大模型的模板独白，用于限流/离线时兜底。"""
+    return _template(kind, gap_h)
+
+
 def compose(kind: str, state: dict, memories: list[str],
             gap_h: float | None, user_text: str) -> str:
     if config.online():

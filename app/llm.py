@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 
@@ -23,7 +24,16 @@ THOUGHT_SYSTEM = (
     "这句话不会给对方看。不要解释，不要加引号，不要写成台词。"
 )
 
+COMBINED_SYSTEM = (
+    "你是她：先在心里想，再开口说。\n"
+    "根据 JSON 指令，只输出一个 JSON 对象，不要输出任何别的东西：\n"
+    '{"thought": "她心里的想法，第一人称，不超过三十个字", '
+    '"say": "她会说出口的话，口语，最多两句，可以有省略号"}\n'
+    "thought 不给他看；say 是台词。不要旁白，不要解释。"
+)
+
 LAST_ERROR = ""
+_COOLDOWN_UNTIL = 0.0
 
 
 def _post(url: str, headers: dict, payload: dict) -> dict:
@@ -78,31 +88,43 @@ def _anthropic(provider, system: str, user: str, max_tokens: int, temperature: f
 
 
 def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | None:
-    global LAST_ERROR
+    global LAST_ERROR, _COOLDOWN_UNTIL
     provider = config.provider()
     if not provider or not provider.online:
         return None
-    try:
-        if provider.protocol == "anthropic":
-            text = _anthropic(provider, system, user, max_tokens, temperature)
-        else:
-            text = _openai(provider, system, user, max_tokens, temperature)
-        LAST_ERROR = ""
-        return text or None
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", "replace")[:300]
-        LAST_ERROR = f"HTTP {exc.code}: {body}"
+    if time.time() < _COOLDOWN_UNTIL:
+        LAST_ERROR = "冷却中（中转站限流）"
         return None
-    except Exception as exc:
-        LAST_ERROR = f"{type(exc).__name__}: {exc}"
-        return None
+
+    for attempt in range(3):
+        try:
+            if provider.protocol == "anthropic":
+                text = _anthropic(provider, system, user, max_tokens, temperature)
+            else:
+                text = _openai(provider, system, user, max_tokens, temperature)
+            LAST_ERROR = ""
+            return text or None
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", "replace")[:300]
+            LAST_ERROR = f"HTTP {exc.code}: {body}"
+            # 中转站限流时常把 429 伪装成 400；退避后重试
+            if exc.code in (400, 429, 502, 503) and attempt < 2:
+                time.sleep(2 ** (attempt + 1))
+                continue
+            if exc.code in (400, 429):
+                _COOLDOWN_UNTIL = time.time() + 20
+            return None
+        except Exception as exc:
+            LAST_ERROR = f"{type(exc).__name__}: {exc}"
+            return None
+    return None
 
 
 def render(intent: dict, memories: list[str]) -> str | None:
     return _chat(
         RENDERER_SYSTEM,
         json.dumps({"intent": intent, "memory": memories}, ensure_ascii=False),
-        max_tokens=120,
+        max_tokens=512,
         temperature=0.9,
     )
 
@@ -111,13 +133,36 @@ def think(intent: dict, memories: list[str]) -> str | None:
     return _chat(
         THOUGHT_SYSTEM,
         json.dumps({"intent": intent, "memory": memories}, ensure_ascii=False),
-        max_tokens=80,
+        max_tokens=512,
         temperature=0.8,
     )
 
 
+def render_with_thought(intent: dict, memories: list[str]) -> tuple[str | None, str | None]:
+    """一次请求同时拿到「心里话」和「台词」，给限流严格的通道省配额。"""
+    raw = _chat(
+        COMBINED_SYSTEM,
+        json.dumps({"intent": intent, "memory": memories}, ensure_ascii=False),
+        max_tokens=768,
+        temperature=0.9,
+    )
+    if not raw:
+        return None, None
+
+    start, end = raw.find("{"), raw.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            data = json.loads(raw[start:end + 1])
+            say = (data.get("say") or "").strip()
+            thought = (data.get("thought") or "").strip()
+            return (say or None), (thought or None)
+        except Exception:
+            pass
+    return raw.strip(), None
+
+
 def test_provider() -> dict:
-    text = _chat("只回答一个字：好", "测试", max_tokens=8, temperature=0.1)
+    text = _chat("只回答一个字：好", "测试", max_tokens=64, temperature=0.1)
     return {
         "ok": bool(text),
         "text": text,
