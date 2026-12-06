@@ -81,10 +81,13 @@ def respond(user_text: str) -> dict:
             con.execute("UPDATE persona_state SET fainted_until=NULL WHERE id=1")
 
         recent = _recent_events(con, 12)
-        recent_lines = [
-            ("他：" if e["role"] == "user" else "我：") + e["content"]
-            for e in recent
-        ]
+        recent_lines = []
+        for e in recent:
+            line = ("他：" if e["role"] == "user" else "我：") + e["content"]
+            if recent_lines and recent_lines[-1] == line:
+                continue
+            recent_lines.append(line)
+        last_said = next((e["content"] for e in reversed(recent) if e["role"] == "her"), "")
         mems = memory.retrieve(con, user_text, 4)
         memory.add(con, user_text, importance=memory.importance_of(user_text))
         db.log_event(con, "user", user_text, {})
@@ -114,6 +117,7 @@ def respond(user_text: str) -> dict:
         "preoccupation": pre,
         "wondering": wondering,
         "stall": stall,
+        "last_said": last_said,
         "appraisal": appraisal,
         "just_woke": just_woke,
     }

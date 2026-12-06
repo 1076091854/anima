@@ -215,9 +215,20 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         text = (data.get("text") or "").strip()
+        client_id = (data.get("client_id") or "").strip()
         if not text:
             self._json({"ok": False, "error": "empty"}, 400)
             return
+
+        # 幂等：同一条消息重试时直接返回上次的结果，不再写第二遍
+        if client_id:
+            with db.connect() as con:
+                row = con.execute(
+                    "SELECT response FROM turn_requests WHERE client_id = ?", (client_id,)
+                ).fetchone()
+            if row:
+                self._json(json.loads(row["response"]))
+                return
 
         try:
             result = mind.respond(text)
@@ -226,7 +237,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         with db.connect() as con:
             row = con.execute("SELECT MAX(id) AS m FROM events").fetchone()
-        result["last_id"] = row["m"] or 0
+            result["last_id"] = row["m"] or 0
+            if client_id:
+                con.execute(
+                    "INSERT OR REPLACE INTO turn_requests(client_id, response, ts) VALUES(?,?,?)",
+                    (client_id, json.dumps(result, ensure_ascii=False), db.now()),
+                )
         self._json({"ok": True, **result})
 
 

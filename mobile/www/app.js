@@ -86,14 +86,19 @@ function handleReply(d) {
   loadPulse();
 }
 
-async function postSay(text) {
+function newClientId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'c' + Date.now() + Math.random().toString(16).slice(2);
+}
+
+async function postSay(text, clientId) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 90000);
   try {
     const r = await fetch(api('/api/say'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, client_id: clientId }),
       signal: ctrl.signal,
     });
     return await r.json();
@@ -103,9 +108,10 @@ async function postSay(text) {
 }
 
 async function say(text) {
+  const cid = newClientId();
   showTyping(true);
   try {
-    handleReply(await postSay(text));
+    handleReply(await postSay(text, cid));
   } catch (e) {
     showTyping(false);
     connected = false;
@@ -113,7 +119,7 @@ async function say(text) {
     setDot(false);
     if (await ping()) {
       try {
-        handleReply(await postSay(text));
+        handleReply(await postSay(text, cid));
         return;
       } catch (e2) { /* fall through */ }
     }
@@ -165,6 +171,10 @@ function updateState(s, recent) {
   $('barValence').style.width = Math.round(((s.valence + 1) / 2) * 100) + '%';
   $('barIntimacy').style.width = Math.round(s.intimacy) + '%';
   $('barCuriosity').style.width = Math.round(s.curiosity) + '%';
+  $('barWarmth').style.width = Math.round(s.warmth) + '%';
+  $('barEdge').style.width = Math.round(s.edge) + '%';
+  $('barStability').style.width = Math.round(s.stability) + '%';
+  $('barAutonomy').style.width = Math.round(s.autonomy) + '%';
   $('barResentment').style.width = Math.round(Math.min(100, s.resentment || 0)) + '%';
   if (s.fainted_until && new Date(s.fainted_until) > new Date()) {
     setStatus('昏迷中');

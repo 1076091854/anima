@@ -45,6 +45,7 @@ class Provider:
     model: str
     api_key: str
     protocol: str = "openai"
+    min_gap: float = 5.5
 
     @property
     def online(self) -> bool:
@@ -74,6 +75,7 @@ def providers() -> dict[str, Provider]:
             model=model,
             api_key=api_key,
             protocol=(item.get("protocol") or "openai").lower(),
+            min_gap=float(item.get("min_gap", 5.5)),
         )
     return result
 

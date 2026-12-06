@@ -95,6 +95,12 @@ CREATE TABLE IF NOT EXISTS persona_snapshots (
   intimacy REAL, trust REAL
 );
 
+CREATE TABLE IF NOT EXISTS turn_requests (
+  client_id TEXT PRIMARY KEY,
+  response TEXT,
+  ts TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_mem_ts ON memories(ts);
 CREATE INDEX IF NOT EXISTS idx_evt_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS idx_mind_ts ON mind_log(ts);

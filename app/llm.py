@@ -106,7 +106,8 @@ def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | 
         return None
 
     for attempt in range(3):
-        wait = MIN_GAP_SECONDS - (time.time() - _LAST_CALL_AT)
+        gap = provider.min_gap if provider.min_gap is not None else MIN_GAP_SECONDS
+        wait = gap - (time.time() - _LAST_CALL_AT)
         if wait > 0:
             time.sleep(wait)
         _LAST_CALL_AT = time.time()
@@ -167,7 +168,8 @@ ACT_SYSTEM = (
     "refuse 拒绝；ask_back 反问。语气跟着 mood 和 state 走。\n"
     "如果 just_woke 为真，她刚从断片中恢复，可以有一句迷糊或不确定自己刚才怎么了。\n"
     "如果 act 是 ask_back，或者 stall 为真（对话要断了），就问一个她自己真的想知道的问题"
-    "（wondering）。不要用「你想聊什么」把话头推回给他。"
+    "（wondering）。不要用「你想聊什么」把话头推回给他。\n"
+    "不要重复 last_said 里已经说过的话；同一句不要连续说两次。"
 )
 
 
