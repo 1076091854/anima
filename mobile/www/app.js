@@ -90,6 +90,7 @@ async function say(text) {
     (d.messages || []).forEach((t, i) => setTimeout(() => addMsg(t, 'her'), i * 380));
     if (d.state) updateState(d.state);
     if (d.last_id) lastId = Math.max(lastId, d.last_id);
+    loadPulse();
   } catch (e) {
     showTyping(false);
     connected = false;
@@ -283,6 +284,53 @@ async function loadStory() {
   } catch (e) { /* ignore */ }
 }
 
+function renderPulse(d) {
+  const s = d.state || {};
+  $('barDosage').style.width = Math.min(100, (s.dosage || 0) / 2) + '%';
+
+  const se = s.scar_edge || 0;
+  const sw = s.scar_warmth || 0;
+  $('scars').textContent = (se || sw)
+    ? '永久创伤：尖锐 +' + se.toFixed(1) + ' · 温度 −' + sw.toFixed(1)
+    : '永久创伤：无';
+
+  const eff = d.effective || {};
+  $('effective').textContent = (eff.edge !== undefined)
+    ? '有效性格：尖锐 ' + eff.edge.toFixed(1) + ' · 温度 ' + eff.warmth.toFixed(1)
+    : '';
+
+  const acts = d.acts || {};
+  const order = ['speak', 'short', 'silence', 'refuse', 'ask_back'];
+  const labels = { speak: '说', short: '短句', silence: '沉默', refuse: '拒绝', ask_back: '反问' };
+  const total = order.reduce((n, k) => n + (acts[k] || 0), 0) || 1;
+  const box = $('acts');
+  box.innerHTML = '';
+  order.forEach((k) => {
+    const v = acts[k] || 0;
+    const row = document.createElement('div');
+    row.className = 'act-row';
+    const label = document.createElement('span');
+    label.textContent = labels[k];
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const fill = document.createElement('i');
+    fill.style.width = Math.round((v / total) * 100) + '%';
+    bar.appendChild(fill);
+    const num = document.createElement('b');
+    num.textContent = v;
+    row.append(label, bar, num);
+    box.appendChild(row);
+  });
+}
+
+async function loadPulse() {
+  try {
+    const d = await fetch(api('/api/state')).then((r) => r.json());
+    updateState(d.state, d.recent);
+    renderPulse(d);
+  } catch (e) { /* ignore */ }
+}
+
 $('btnState').onclick = () => {
   $('sheet').hidden = false;
   loadDiary();
@@ -290,6 +338,7 @@ $('btnState').onclick = () => {
   loadReport();
   loadStory();
   loadProviders();
+  loadPulse();
 };
 $('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
 $('btnServer').onclick = () => { $('sheet').hidden = true; showSetup(); };

@@ -4,11 +4,11 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import config, consolidate, db, llm, memory, mind, narrative, proactive, report
+from . import config, consolidate, db, llm, memory, mind, narrative, persona, proactive, report
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -96,11 +96,24 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/state":
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="seconds")
             with db.connect() as con:
+                st = db.state(con)
+                acts = {
+                    row["type"]: row["n"]
+                    for row in con.execute(
+                        "SELECT type, COUNT(*) AS n FROM mind_log"
+                        " WHERE ts >= ? AND type IN ('speak','short','silence','refuse','ask_back')"
+                        " GROUP BY type",
+                        (cutoff,),
+                    )
+                }
                 self._json({
-                    "state": db.state(con),
+                    "state": st,
                     "online": config.online(),
                     "recent": memory.recent(con, 5),
+                    "effective": persona.effective(st),
+                    "acts": acts,
                 })
             return
 
