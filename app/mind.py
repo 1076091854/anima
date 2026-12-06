@@ -73,12 +73,16 @@ def respond(user_text: str) -> dict:
             con.execute("UPDATE persona_state SET fainted_until=NULL WHERE id=1")
 
         recent = _recent_events(con, 12)
+        recent_lines = [
+            ("他：" if e["role"] == "user" else "我：") + e["content"]
+            for e in recent
+        ]
         mems = memory.retrieve(con, user_text, 4)
         memory.add(con, user_text, importance=memory.importance_of(user_text))
         db.log_event(con, "user", user_text, {})
         mem_texts = [m["text"] for m in mems]
 
-    appraisal = llm.appraise(user_text, [e["content"] for e in recent], st)
+    appraisal = llm.appraise(user_text, recent_lines, st)
     if not appraisal:
         return _faint("头好晕……")
 
@@ -95,7 +99,7 @@ def respond(user_text: str) -> dict:
         "mood": "低" if st["valence"] < -0.25 else ("好" if st["valence"] > 0.3 else "平"),
         "state": {"resentment": round(st["resentment"], 1),
                   "valence": round(st["valence"], 2)},
-        "recent": [e["content"] for e in recent[-6:]],
+        "recent": recent_lines[-12:],
         "preoccupation": pre,
         "appraisal": appraisal,
         "just_woke": just_woke,
