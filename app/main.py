@@ -182,7 +182,11 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/providers/test":
-            self._json({"ok": True, "result": llm.test_provider()})
+            result = llm.test_provider()
+            if result.get("ok"):
+                with db.connect() as con:
+                    con.execute("UPDATE persona_state SET fainted_until=NULL WHERE id=1")
+            self._json({"ok": True, "result": result})
             return
 
         if parsed.path != "/api/say":

@@ -7,11 +7,15 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
 
 from . import config
+
+# 这个通道基本是「单发」的：两次请求挨太近会 400。把它当成她的呼吸节奏。
+MIN_GAP_SECONDS = float(os.environ.get("ANIMA_LLM_MIN_GAP", "5.5"))
 
 RENDERER_SYSTEM = (
     "你是语言渲染器。根据 JSON 指令，用中文写她此刻会说出口的话。\n"
@@ -38,6 +42,7 @@ COMBINED_SYSTEM = (
 
 LAST_ERROR = ""
 _COOLDOWN_UNTIL = 0.0
+_LAST_CALL_AT = 0.0
 
 
 def _post(url: str, headers: dict, payload: dict) -> dict:
@@ -92,7 +97,7 @@ def _anthropic(provider, system: str, user: str, max_tokens: int, temperature: f
 
 
 def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | None:
-    global LAST_ERROR, _COOLDOWN_UNTIL
+    global LAST_ERROR, _COOLDOWN_UNTIL, _LAST_CALL_AT
     provider = config.provider()
     if not provider or not provider.online:
         return None
@@ -101,6 +106,10 @@ def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | 
         return None
 
     for attempt in range(3):
+        wait = MIN_GAP_SECONDS - (time.time() - _LAST_CALL_AT)
+        if wait > 0:
+            time.sleep(wait)
+        _LAST_CALL_AT = time.time()
         try:
             if provider.protocol == "anthropic":
                 text = _anthropic(provider, system, user, max_tokens, temperature)
