@@ -11,6 +11,18 @@
 - 仓库名从 `L.O.V.E` 改为 `anima`（GitHub 仓库名只允许 ASCII），中文名放在标题与描述中
 - 规划稿文件更名为 `有灵_任务规划.md`
 
+## [0.12.0] - 2026-12-06
+
+### 新增
+- **Anthropic 协议支持**：`POST {base}/v1/messages`（Claude / Claude Code 中转站）
+- 通道新增 `protocol` 字段：`openai` | `anthropic`
+- 内置 `fengchao` 通道（Claude 中转）
+- `POST /api/providers/test`：一键自测当前通道，返回真实错误（余额、鉴权、模型不存在）
+- `/api/health` 返回 `provider` 与 `provider_error`
+
+### 修复
+- LLM 调用失败时不再误报 `online: true`
+
 ## [0.11.0] - 2026-12-06
 
 ### 新增

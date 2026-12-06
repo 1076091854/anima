@@ -215,4 +215,4 @@ def respond(user_text: str) -> dict:
         st = db.state(con)
 
     return {"messages": messages, "state": st, "act": rule["act"],
-            "thought": thought, "online": config.online()}
+            "thought": thought, "online": config.online() and not llm.LAST_ERROR}

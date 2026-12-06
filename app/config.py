@@ -44,6 +44,7 @@ class Provider:
     base_url: str
     model: str
     api_key: str
+    protocol: str = "openai"
 
     @property
     def online(self) -> bool:
@@ -72,6 +73,7 @@ def providers() -> dict[str, Provider]:
             base_url=base_url.rstrip("/"),
             model=model,
             api_key=api_key,
+            protocol=(item.get("protocol") or "openai").lower(),
         )
     return result
 

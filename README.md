@@ -116,21 +116,30 @@ anima/
 
 ### 模型通道（可切换）
 
-任何 OpenAI 兼容接口都能接：官方、中转站、自建，都只是配置。
+任何 **OpenAI 兼容**或 **Anthropic 兼容**接口都能接：官方、中转站、自建，都只是配置。
 
-- 通道定义：`config/llm_providers.json`
+- 通道定义：`config/llm_providers.json`（`protocol` 字段选 `openai` 或 `anthropic`）
 - 当前选中：`data/settings.json`（运行时切换，不入库）
 - 手机端「状态 → 模型通道」直接点选
 
+内置两个例子：
+
+| key | 协议 | 说明 |
+|---|---|---|
+| `deepseek` | openai | DeepSeek 官方 |
+| `relay` | openai | 任意 OpenAI 兼容中转站 |
+| `fengchao` | anthropic | 风巢（Claude 中转，Claude Code 那类） |
+
 接一个中转站：
 
-1. 在 `config/llm_providers.json` 里加一项（或改现有 `relay`）
+1. 在 `config/llm_providers.json` 里加一项（或改现有的）
 2. 在 `.env` 里填：
 
 ```bash
-RELAY_BASE_URL=https://你的中转站/v1
-RELAY_MODEL=模型名
-RELAY_API_KEY=sk-...
+FENGCHAO_API_KEY=sk-...
+# 需要覆盖地址/模型时：
+# FENGCHAO_BASE_URL=https://...
+# FENGCHAO_MODEL=claude-sonnet-4-6
 ```
 
 3. 重启服务，然后在「模型通道」里选中它

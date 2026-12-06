@@ -1,7 +1,13 @@
-"""语言渲染层：只把「行为指令」写成话，不参与决策。零依赖（urllib）。"""
+"""语言渲染层：只把「行为指令」写成话，不参与决策。
+
+支持两种协议：
+  - openai    ：POST {base}/chat/completions      （DeepSeek / 多数中转站）
+  - anthropic ：POST {base}/v1/messages            （Claude / Claude Code 中转）
+"""
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 
 from . import config
@@ -17,35 +23,78 @@ THOUGHT_SYSTEM = (
     "这句话不会给对方看。不要解释，不要加引号，不要写成台词。"
 )
 
+LAST_ERROR = ""
+
+
+def _post(url: str, headers: dict, payload: dict) -> dict:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json", "User-Agent": "anima/0.1"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=40) as resp:
+        return json.loads(resp.read())
+
+
+def _openai(provider, system: str, user: str, max_tokens: int, temperature: float) -> str:
+    data = _post(
+        f"{provider.base_url}/chat/completions",
+        {"Authorization": f"Bearer {provider.api_key}"},
+        {
+            "model": provider.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        },
+    )
+    return (data["choices"][0]["message"]["content"] or "").strip()
+
+
+def _anthropic(provider, system: str, user: str, max_tokens: int, temperature: float) -> str:
+    base = provider.base_url
+    url = base + ("/messages" if base.endswith("/v1") else "/v1/messages")
+    data = _post(
+        url,
+        {
+            "x-api-key": provider.api_key,
+            "anthropic-version": "2023-06-01",
+        },
+        {
+            "model": provider.model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": user}],
+            "temperature": temperature,
+        },
+    )
+    return "".join(
+        block.get("text", "") for block in data.get("content", [])
+        if block.get("type") == "text"
+    ).strip()
+
 
 def _chat(system: str, user: str, max_tokens: int, temperature: float) -> str | None:
+    global LAST_ERROR
     provider = config.provider()
     if not provider or not provider.online:
         return None
-    payload = {
-        "model": provider.model,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-    }
-    req = urllib.request.Request(
-        f"{provider.base_url}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {provider.api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read())
-        text = (data["choices"][0]["message"]["content"] or "").strip()
+        if provider.protocol == "anthropic":
+            text = _anthropic(provider, system, user, max_tokens, temperature)
+        else:
+            text = _openai(provider, system, user, max_tokens, temperature)
+        LAST_ERROR = ""
         return text or None
-    except Exception:
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "replace")[:300]
+        LAST_ERROR = f"HTTP {exc.code}: {body}"
+        return None
+    except Exception as exc:
+        LAST_ERROR = f"{type(exc).__name__}: {exc}"
         return None
 
 
@@ -65,3 +114,12 @@ def think(intent: dict, memories: list[str]) -> str | None:
         max_tokens=80,
         temperature=0.8,
     )
+
+
+def test_provider() -> dict:
+    text = _chat("只回答一个字：好", "测试", max_tokens=8, temperature=0.1)
+    return {
+        "ok": bool(text),
+        "text": text,
+        "error": None if text else (LAST_ERROR or "无返回"),
+    }

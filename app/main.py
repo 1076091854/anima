@@ -8,7 +8,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import config, consolidate, db, memory, mind, proactive, report
+from . import config, consolidate, db, llm, memory, mind, proactive, report
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -85,7 +85,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
 
         if parsed.path == "/api/health":
-            self._json({"ok": True, "online": config.online(), "name": "宫有灵"})
+            self._json({"ok": True, "online": config.online(), "name": "宫有灵",
+                        "provider": config.active_key(),
+                        "provider_error": llm.LAST_ERROR or None})
             return
 
         if parsed.path == "/api/providers":
@@ -171,6 +173,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "unknown provider"}, 400)
                 return
             self._json({"ok": True, "active": key})
+            return
+
+        if parsed.path == "/api/providers/test":
+            self._json({"ok": True, "result": llm.test_provider()})
             return
 
         if parsed.path != "/api/say":
