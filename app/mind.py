@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from . import config, db, inner, llm, memory, persona
+from . import config, db, inner, llm, memory, narrative, persona
 
 IDENTITY = ("ai", "机器人", "程序", "是不是人", "你是什么", "你是谁", "什么东西")
 RECALL = ("记得", "上次", "昨天", "之前", "那件事", "我说过")
@@ -37,6 +37,15 @@ RULES: dict[str, dict] = {
         "tone": "认真",
         "traits": {"curiosity": 0.2},
         "affect": {},
+        "fallback": [],
+    },
+    "story": {
+        "act": "tell_story",
+        "stance": "被问到我们的开始，认真想",
+        "intent": "说出第一次见面，不编造",
+        "tone": "轻",
+        "traits": {"warmth": 0.4},
+        "affect": {"intimacy": 0.5},
         "fallback": [],
     },
     "insult": {
@@ -109,6 +118,8 @@ def classify(text: str) -> str:
     low = text.lower()
     if any(w in low for w in IDENTITY):
         return "identity"
+    if any(w in text for w in ("我们怎么认识", "怎么认识的", "第一次见", "我们的开始", "我们是怎么")):
+        return "story"
     if any(w in text for w in RECALL):
         return "recall"
     if any(w in text for w in INSULT):
@@ -181,6 +192,8 @@ def respond(user_text: str) -> dict:
             fallback = ["我记得。", f"你说过：{hit['text'][:40]}"]
         else:
             fallback = ["哪件事？", "你说清楚一点。"]
+    elif kind == "story":
+        fallback = [narrative.first_meeting()]
     else:
         fallback = list(rule["fallback"])
 

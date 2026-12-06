@@ -8,7 +8,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import config, consolidate, db, llm, memory, mind, proactive, report
+from . import config, consolidate, db, llm, memory, mind, narrative, proactive, report
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -141,6 +141,12 @@ class Handler(BaseHTTPRequestHandler):
             raw = (parse_qs(parsed.query).get("days") or ["7"])[0]
             days = int(raw) if raw.isdigit() else 7
             self._json(report.weekly(days))
+            return
+
+        if parsed.path == "/api/story":
+            raw = (parse_qs(parsed.query).get("limit") or ["10"])[0]
+            limit = int(raw) if raw.isdigit() else 10
+            self._json(narrative.timeline(limit))
             return
 
         self._file(parsed.path)

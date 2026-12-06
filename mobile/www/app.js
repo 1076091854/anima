@@ -247,11 +247,31 @@ async function loadProviders() {
   } catch (e) { /* ignore */ }
 }
 
+async function loadStory() {
+  try {
+    const r = await fetch(api('/api/story?limit=8'));
+    const d = await r.json();
+    const ul = $('story');
+    ul.innerHTML = '';
+    (d.chapters || []).forEach((c) => {
+      const li = document.createElement('li');
+      li.textContent = (c.when ? c.when + '　' : '') + c.text;
+      ul.appendChild(li);
+    });
+    if (!(d.chapters || []).length) {
+      const li = document.createElement('li');
+      li.textContent = '我们的故事还没开始。';
+      ul.appendChild(li);
+    }
+  } catch (e) { /* ignore */ }
+}
+
 $('btnState').onclick = () => {
   $('sheet').hidden = false;
   loadDiary();
   loadMind();
   loadReport();
+  loadStory();
   loadProviders();
 };
 $('btnCloseSheet').onclick = () => { $('sheet').hidden = true; };
