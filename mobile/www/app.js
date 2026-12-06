@@ -232,12 +232,18 @@ async function loadProviders() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ key: p.key }),
           });
+          await fetch(api('/api/providers/test'), { method: 'POST' }).catch(() => null);
           await loadProviders();
           await ping();
         } catch (e) { /* ignore */ }
       };
       box.appendChild(b);
     });
+    const h = await fetch(api('/api/health')).then((r) => r.json()).catch(() => null);
+    const err = $('providerErr');
+    if (err && h) {
+      err.textContent = h.provider_error ? ('通道错误：' + h.provider_error) : '';
+    }
   } catch (e) { /* ignore */ }
 }
 
