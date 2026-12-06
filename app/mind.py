@@ -48,6 +48,15 @@ RULES: dict[str, dict] = {
         "affect": {"intimacy": 0.5},
         "fallback": [],
     },
+    "repeat": {
+        "act": "call_out",
+        "stance": "被问第二遍，觉得被试探",
+        "intent": "点破他问过了，不机械重复原答案",
+        "tone": "凉",
+        "traits": {"edge": 0.3},
+        "affect": {"valence": -0.05, "intimacy": -0.15},
+        "fallback": [],
+    },
     "insult": {
         "act": "speak_short",
         "stance": "被冒犯，但不哭也不求饶",
@@ -166,11 +175,42 @@ def _memory_hit(memories: list[dict], query: str) -> dict | None:
     return None
 
 
+def _bigrams(text: str) -> set[str]:
+    s = "".join(ch for ch in text if not ch.isspace())
+    if len(s) < 2:
+        return {s} if s else set()
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def _recent_user_texts(con, n: int = 10) -> list[str]:
+    rows = con.execute(
+        "SELECT content FROM events WHERE role='user' ORDER BY id DESC LIMIT ?", (n,)
+    ).fetchall()
+    return [r["content"] for r in rows]
+
+
+def _repeat_count(text: str, recent: list[str]) -> int:
+    q = _bigrams(text)
+    if not q:
+        return 0
+    count = 0
+    for t in recent:
+        s = _bigrams(t)
+        if len(q & s) / max(1, len(q)) >= 0.75:
+            count += 1
+    return count
+
+
 def respond(user_text: str) -> dict:
     kind = classify(user_text)
-    rule = RULES[kind]
 
     with db.connect() as con:
+        recent = _recent_user_texts(con, 10)
+        repeat = _repeat_count(user_text, recent)
+        if repeat >= 1 and kind not in ("recall", "story"):
+            kind = "repeat"
+        rule = RULES[kind]
+
         st = db.state(con)
         prev = con.execute(
             "SELECT ts FROM events WHERE role='user' ORDER BY id DESC LIMIT 1"
@@ -198,6 +238,11 @@ def respond(user_text: str) -> dict:
             fallback = ["哪件事？", "你说清楚一点。"]
     elif kind == "story":
         fallback = [narrative.first_meeting()]
+    elif kind == "repeat":
+        if repeat >= 2:
+            fallback = ["又问。", "你是不是在确认我还在。"]
+        else:
+            fallback = ["你刚问过。", "……我记得，不用再问一遍。"]
     else:
         fallback = list(rule["fallback"])
 
@@ -216,6 +261,9 @@ def respond(user_text: str) -> dict:
         "intent": rule["intent"],
         "style": {"length": "short", "tone": rule["tone"], "ellipsis": True},
         "affect": {"valence": round(st["valence"], 2), "arousal": round(st["arousal"], 2)},
+        "mood": "低" if st["valence"] < -0.25 else ("好" if st["valence"] > 0.3 else "平"),
+        "recent": recent[:3],
+        "repeat": repeat,
         "hours_since_last": round(gap_h, 1) if gap_h is not None else None,
         "memory": mem_texts,
     }
