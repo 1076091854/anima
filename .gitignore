@@ -4,6 +4,7 @@
 !.env.example
 config/.env
 data/
+docs/history/
 *.db
 *.db-journal
 *.sqlite

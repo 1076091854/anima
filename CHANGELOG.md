@@ -11,6 +11,22 @@
 - 仓库名从 `L.O.V.E` 改为 `anima`（GitHub 仓库名只允许 ASCII），中文名放在标题与描述中
 - 规划稿文件更名为 `有灵_任务规划.md`
 
+## [0.04.1] - 2026-12-26
+
+### 历史数据整理
+
+- 导出 20 天历史为可读 Markdown：
+  - 当前库：268 条对话、132 条记忆、157 条独白、4 篇日记
+  - 重置前两份备份：107 条 / 68 条对话，分别导出
+- 新增 `scripts/export_history.py`（可重复执行）
+- 索引：`docs/history/README.md`（本地，不进 git——含私密对话）
+- 本地归档：
+  - `data/archive/db/anima-2026-12-26.db`（本次快照）
+  - `data/archive/experiments/`（23 个实验库）
+  - `data/archive/logs/`、`data/archive/session-export/`
+  - `dist/archive/`（旧版 APK）
+- `docs/history/` 已加入 `.gitignore`
+
 ## [0.04.0] - 2026-12-06
 
 ### 长期话题

@@ -208,6 +208,18 @@ FENGCHAO_API_KEY=sk-...
 
 ---
 
+## 历史数据
+
+- **可读导出**：`docs/history/`（本地，**不进 git**，含私密对话）
+  - 索引：`docs/history/README.md`
+  - 当前 20 天：对话 / 记忆 / 独白 / 日记 / 状态
+  - 重置前两份备份的导出在 `docs/history/重置前/`
+- **原始数据**：`data/anima.db`（活库）、`data/backups/`（重置前备份）、`data/archive/`（快照 / 实验库 / 日志 / 会话导出）
+- **旧版 APK**：`dist/archive/`
+- **重新生成**：`python scripts/export_history.py`
+
+---
+
 ## 版本与提交约定
 
 这个仓库的核心要求是**每一步设计都可回溯**，所以：
